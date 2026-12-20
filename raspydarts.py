@@ -223,6 +223,7 @@ from include import cvideos
 from include import cimages
 from include import cupdate
 from include import cvoice
+from include import cvoicepack
 #from include import cplayer
 from include import cscreen
 from include import cparcours
@@ -431,6 +432,11 @@ if pending_update is not None:
 elif Config.get_value('SectionGlobals', 'check_for_updates', False):
     # In the background : the menu without waiting for the network, asked there once known
     display.start_update_check(version)
+
+# Modern voice : the sentences added or corrected by an update, computed in the background (not
+# before the game started again : its list is not loaded yet)
+if game_type != 'restart':
+    display.prepare_voices()
 
 
 def send_stats(*args, **kwargs):
@@ -1784,8 +1790,17 @@ try:
                     dispatcher.publish('menu', limit=['TARGET', 'STRIP', 'OTHER'])
                     cust = display.customization_menu(Config.config['SectionGlobals'], dispatcher.get_colors())
                     if cust != 'escape':
+                        before = Config.config['SectionGlobals']
+                        voice_before = str(before.get('modern_voice', False)).lower() in ('true', '1')
+                        locale_before = before.get('locale')
+                        voice_wanted = str(cust.get('modern_voice', False)).lower() in ('true', '1')
+                        # Modern voice turned on, or another language : its pack proposed
+                        if voice_wanted and (not voice_before or cust.get('locale') != locale_before):
+                            if not cvoicepack.offer(display, str(cust.get('locale'))[:2]) and not voice_before:
+                                cust['modern_voice'] = False
                         Config.config['SectionGlobals'] = cust
                         Config.write_file()
+                        display.prepare_voices()
                         # Resolution of the screen chosen : for the system, at the next start
                         display.screen_mode_apply()
                         # Orientation of the screen changed : for the system, the Raspberry restarted
@@ -2381,6 +2396,8 @@ try:
                 if display.game_type == 'online' else set()
             display.left_players, display.left_last = set(), []
             match_presence(True)
+            # Their announcements, computed in the background for a recorded voice
+            display.prepare_voices([player.name for player in players])
             # Dart Stroke Init
             dart_stroke = None
             # Increment the number of Match done

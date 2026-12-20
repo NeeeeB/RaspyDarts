@@ -13014,3 +13014,31 @@ msgstr "{n} managed account(s) created"
 
 msgid "myplayers-hub-all-failed"
 msgstr "{n} player(s) not linked: try again later"
+
+msgid "modern_voice"
+msgstr "Modern voice"
+
+msgid "voice-pack-search"
+msgstr "Looking for the voice..."
+
+msgid "voice-pack-question"
+msgstr "Download the modern voice ({size} MB)?"
+
+msgid "voice-pack-download"
+msgstr "Downloading the voice: {percent}%"
+
+msgid "voice-pack-engine"
+msgstr "Installing...\nThis may take several minutes"
+
+msgid "voice-pack-ok"
+msgstr "Modern voice installed"
+
+msgid "voice-pack-none"
+msgstr "No modern voice for this language yet"
+
+msgid "voice-pack-space"
+msgstr "Not enough room: {size} MB needed"
+
+msgid "voice-pack-error"
+msgstr "Installation failed, try again later"
+

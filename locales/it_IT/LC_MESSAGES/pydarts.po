@@ -13079,3 +13079,31 @@ msgstr "{n} account gestito/i creato/i"
 
 msgid "myplayers-hub-all-failed"
 msgstr "{n} giocatore/i non collegato/i: riprovate più tardi"
+
+msgid "modern_voice"
+msgstr "Voce moderna"
+
+msgid "voice-pack-search"
+msgstr "Ricerca della voce..."
+
+msgid "voice-pack-question"
+msgstr "Scaricare la voce moderna ({size} MB)?"
+
+msgid "voice-pack-download"
+msgstr "Download della voce: {percent}%"
+
+msgid "voice-pack-engine"
+msgstr "Installazione...\nL'operazione può richiedere alcuni minuti"
+
+msgid "voice-pack-ok"
+msgstr "Voce moderna installata"
+
+msgid "voice-pack-none"
+msgstr "Ancora nessuna voce moderna per questa lingua"
+
+msgid "voice-pack-space"
+msgstr "Spazio insufficiente: servono {size} MB"
+
+msgid "voice-pack-error"
+msgstr "Installazione non riuscita, riprova più tardi"
+

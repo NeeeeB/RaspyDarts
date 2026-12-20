@@ -13013,3 +13013,31 @@ msgstr "{n} verwaltete(s) Konto/Konten erstellt"
 
 msgid "myplayers-hub-all-failed"
 msgstr "{n} Spieler nicht verknüpft: später erneut versuchen"
+
+msgid "modern_voice"
+msgstr "Moderne Stimme"
+
+msgid "voice-pack-search"
+msgstr "Stimme wird gesucht..."
+
+msgid "voice-pack-question"
+msgstr "Moderne Stimme herunterladen ({size} MB)?"
+
+msgid "voice-pack-download"
+msgstr "Stimme wird geladen: {percent} %"
+
+msgid "voice-pack-engine"
+msgstr "Installation...\nDies kann einige Minuten dauern"
+
+msgid "voice-pack-ok"
+msgstr "Moderne Stimme installiert"
+
+msgid "voice-pack-none"
+msgstr "Noch keine moderne Stimme für diese Sprache"
+
+msgid "voice-pack-space"
+msgstr "Nicht genug Platz: {size} MB nötig"
+
+msgid "voice-pack-error"
+msgstr "Installation fehlgeschlagen, später erneut versuchen"
+

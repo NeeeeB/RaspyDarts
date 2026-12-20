@@ -40,6 +40,8 @@ DefaultConfig['SectionGlobals'] = {
     'font': '',
     'soundvolume': 100,
     'videos': 2,
+    # Recorded voice instead of the sounds and of espeak (include/cspeech.py)
+    'modern_voice': False,
     # Durée d'affichage des messages : after each dart, its score is shown this long before
     # the next dart is read (3000 : darts thrown quickly were read one every 3 s)
     'blinktime': 500,
@@ -1501,6 +1503,8 @@ class Config:
         self.conf += f"players_turn_order:{Global.get('players_turn_order', False)}\n"
         self.conf += "### Videos to play:  None / Specials moves / all\n"
         self.conf += f"videos:{Global['videos']}\n"
+        self.conf += "### Modern voice (its pack downloaded)\n"
+        self.conf += f"modern_voice:{Global.get('modern_voice', False)}\n"
         self.conf += "### Colorset\n"
         self.conf += f"colorset:{Global['colorset']}\n"
         self.conf += "### Name of online game creator\n"

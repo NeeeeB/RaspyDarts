@@ -1,0 +1,27 @@
+Voix générées avec Piper (modèles de https://huggingface.co/rhasspy/piper-voices).
+
+fr : modèle fr_FR-siwis-medium
+  Données : https://datashare.is.ed.ac.uk/handle/10283/2353
+  Licence : CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+en : modèle en_GB-jenny_dioco-medium, voix « Jenny (Dioco) »
+  Données : https://github.com/dioco-group/jenny-tts-dataset
+  Licence : propre au projet (voir l'adresse), la voix doit être créditée « Jenny (Dioco) »
+
+de : modèle de_DE-kerstin-medium
+  Données : https://github.com/OHF-Voice/voice-datasets
+  Licence : CC0
+
+es : modèle es_ES-sharvard-medium, voix « F »
+  Données : https://datashare.ed.ac.uk/handle/10283/574
+  Licence : CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+
+it : modèle it_IT-serena-medium
+  Données : https://huggingface.co/datasets/committa/serena-synthetic-it-27h
+  Licence : CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+nl : modèle nl_BE-nathalie-medium
+  Données : https://github.com/OHF-Voice/voice-datasets
+  Licence : CC0
+
+Paquets de voix créés par : python tools/build_voice_pack.py <langue> --models <dossier des .onnx> --out <dossier>

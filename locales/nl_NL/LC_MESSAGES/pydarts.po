@@ -13058,3 +13058,31 @@ msgstr "{n} beheerd(e) account(s) aangemaakt"
 
 msgid "myplayers-hub-all-failed"
 msgstr "{n} speler(s) niet gekoppeld: probeer het later opnieuw"
+
+msgid "modern_voice"
+msgstr "Moderne stem"
+
+msgid "voice-pack-search"
+msgstr "Stem zoeken..."
+
+msgid "voice-pack-question"
+msgstr "Moderne stem downloaden ({size} MB)?"
+
+msgid "voice-pack-download"
+msgstr "Stem downloaden: {percent}%"
+
+msgid "voice-pack-engine"
+msgstr "Installeren...\nDit kan enkele minuten duren"
+
+msgid "voice-pack-ok"
+msgstr "Moderne stem geïnstalleerd"
+
+msgid "voice-pack-none"
+msgstr "Nog geen moderne stem voor deze taal"
+
+msgid "voice-pack-space"
+msgstr "Te weinig ruimte: {size} MB nodig"
+
+msgid "voice-pack-error"
+msgstr "Installatie mislukt, probeer het later opnieuw"
+

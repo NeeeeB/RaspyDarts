@@ -55,6 +55,7 @@ from include import cemotes
 from include import cmedias
 from include import cchoice
 from include import cparcours
+from include import cspeech
 from include import cvoice
 
 try:
@@ -8481,6 +8482,10 @@ class Screen(pygame.Surface):
                     'online_webcam', 'online_emotes', 'emote_pictures', 'online_share_webcam', 'online_share_mic', 'online_voices'):
                 avoid.append([option, customization[option], '', 0, []])
                 continue
+            if option == 'modern_voice' and not (cspeech.supported() and (self.lang.lang in cspeech.MODELS or self.modern_voice())):
+                # (64 bits systems, not a Pi Zero 2, and a language with a voice)
+                avoid.append([option, customization[option], '', 0, []])
+                continue
             if option == 'screen_rotation':
                 # (only where the screen can turn : a Raspberry without KMS, or xrandr in an X11 session)
                 from include import corientation    # pylint: disable=import-outside-toplevel
@@ -8491,7 +8496,7 @@ class Screen(pygame.Surface):
             if option in ('endgamestats', 'bypass-stats', 'onscreenbuttons', 'fullscreen',
                     'keeporder', 'players_turn_order', 'play_firstname', 'nextplayer_music', 'print_dartstroke', 'light_target', 'light_strip', 'idle_light',
                     'competition_mode', 'exhibition_mode', 'illumination_mode', 'fast_games_mode', 'only_favorites_games_mode', 'check_for_updates', 'send_stats',
-                    'dmd_shutdown', 'dmd_player_color', 'direct_play'):  
+                    'dmd_shutdown', 'dmd_player_color', 'direct_play', 'modern_voice'):
                 option_type = 'check'
                 option_values = []
                 if customization[option] == 'False' or customization[option] is False:
@@ -8622,7 +8627,7 @@ class Screen(pygame.Surface):
             if option in ('pnj_time', 'nextplayer_sound_duration', 'nextplayer_music', 'releasedartstime', 'onscreenbuttons', 'keeporder', 'players_turn_order', 'videos', \
                 'play_firstname', 'print_dartstroke', 'light_target', 'light_strip', 'waitevent_time', 'competition_mode', \
                 'illumination_mode', 'illumination_color', 'idle_light', 'idle_strip_color', 'idle_target_color',
-                'dmd_player_color', 'message_animation', 'message_background'):
+                'dmd_player_color', 'message_animation', 'message_background', 'modern_voice'):
                 game_customization.append([option, customization[option], option_type, max_value, option_values, min_value, zero])
             else:
                 general_customization.append([option, customization[option], option_type, max_value, option_values, min_value, zero])
@@ -16212,11 +16217,45 @@ class Screen(pygame.Surface):
         if badge is not None:
             self.update_screen(rect=badge)
 
+    def modern_voice(self):
+        '''
+        Setting « Voix moderne » (include/cspeech.py), its pack there for the language of the game
+        '''
+        return (str(self.config.get_value('SectionGlobals', 'modern_voice', False)).lower() in ('true', '1')
+                and cspeech.supported())
+
+    def prepare_voices(self, names=()):
+        '''
+        The sentences of these players, and those of the list added or corrected by an update,
+        computed in the background (nothing without the modern voice)
+        '''
+        if not self.modern_voice():
+            return
+        generator = cspeech.generator(self.config.root_dir, self.logs)
+        generator.ask_files(self.lang.lang, cspeech.missing(self.config.root_dir, self.lang.lang), again=True)
+        generator.ask(self.lang.lang, [text for name in names for text in cspeech.texts_of(name, self.lang.translate)])
+
+    def sound_file(self, filename):
+        '''
+        The file of a sound : the one of the modern voice instead of the one of the game
+        '''
+        found = self.file_class.get_full_filename(filename, 'sounds')
+        if self.modern_voice():
+            return cspeech.replacement(self.config.root_dir, self.lang.lang, filename, found)
+        return found
+
     def speech(self, text, speed=None):
         '''
-        Espeak vocal synthetiser (untested on windows)
+        The modern voice if the sentence has its file, else the espeak vocal synthetiser
         '''
         try:
+            if self.modern_voice():
+                path = cspeech.find(self.lang.lang, text)
+                if path:
+                    self.play_sound(path)
+                    return True
+                # Ready for the next time
+                cspeech.generator(self.config.root_dir, self.logs).ask(self.lang.lang, [text])
             # espeak : amplitude 0 to 200 (100 by default : the voice about 7 dB under the sounds of
             # the game, measured -22 LUFS against -12 to -17) ; 180 at the full volume : -17 LUFS,
             # its peaks under 0 dBFS (200 went over)
@@ -16293,7 +16332,7 @@ class Screen(pygame.Surface):
 
         def decode():
             for filename in filenames:
-                sound_file = self.file_class.get_full_filename(filename, 'sounds')
+                sound_file = self.sound_file(filename)
                 if sound_file is None:
                     continue
                 try:
@@ -16321,11 +16360,19 @@ class Screen(pygame.Surface):
             # The intro video is playing : opening the audio output would chop its sound
             return
         prepared = self.prepared_sounds.pop(filename, None)
-        sound_file = prepared[0] if prepared else self.file_class.get_full_filename(filename, 'sounds')
+        sound_file = prepared[0] if prepared else self.sound_file(filename)
         if sound_file is not None:
             try:
                 pygame.mixer.init(22050, -16, 2, MIXER_BUFFER)
-                sound = prepared[1] if prepared else self.decoded_sound(filename, sound_file)
+                try:
+                    sound = prepared[1] if prepared else self.decoded_sound(filename, sound_file)
+                except pygame.error:
+                    # A damaged file of the voice pack : the sound of the game
+                    original = self.file_class.get_full_filename(filename, 'sounds')
+                    if original == sound_file:
+                        raise
+                    sound_file = original
+                    sound = self.decoded_sound(filename, sound_file)
                 if filename in self.PREPARED_SOUNDS:
                     self.prepare_sound(filename)
                 # Play only if sound is set

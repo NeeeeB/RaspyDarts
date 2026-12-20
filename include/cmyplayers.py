@@ -392,6 +392,7 @@ class MyPlayersScreen(PlayersScreen):
                 return None
             if choice:
                 cplayersdata.add(self.config, choice)
+                screen.prepare_voices([choice])
                 return choice
         typed = screen.input_value_item('string', '', 1, 12, text='player-name')
         if typed in ('', 'escape', None):
@@ -404,6 +405,7 @@ class MyPlayersScreen(PlayersScreen):
             screen.message([translate('player-exists')], 2000, 'menu-ko', 'middle', 'big')
             return None
         cplayersdata.add(self.config, typed)
+        screen.prepare_voices([typed])
         return typed
 
     def managed_for_all(self):
