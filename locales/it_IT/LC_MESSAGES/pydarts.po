@@ -9520,7 +9520,7 @@ msgid "myplayers-erase-question"
 msgstr "Cancellare tutto di {name}?"
 
 msgid "myplayers-erase-explanation"
-msgstr "Statistiche, trofei, punteggi, foto e le freccette del suo robot. Ciò che è già stato inviato a RaspyStats resta sul server."
+msgstr "Statistiche, trofei, punteggi, foto e le freccette del suo robot. Ciò che è già stato inviato a RaspyHub resta sul server."
 
 msgid "myplayers-merge"
 msgstr "Unisci con…"
@@ -13107,3 +13107,24 @@ msgstr "Spazio insufficiente: servono {size} MB"
 msgid "voice-pack-error"
 msgstr "Installazione non riuscita, riprova più tardi"
 
+
+msgid "tournament-imposed"
+msgstr "Imposto dal torneo"
+
+msgid "tournament-imposed-short"
+msgstr "imposto"
+
+msgid "tournament-options-imposed"
+msgstr "Opzioni e set imposti dal torneo"
+
+msgid "raspyhub-online-is"
+msgstr "Account di {name}"
+
+msgid "raspyhub-online-title"
+msgstr "L'account online {name} è:"
+
+msgid "raspyhub-online-nobody"
+msgstr "Nessuno di questa macchina"
+
+msgid "raspyhub-online-no-player"
+msgstr "Collegate prima un giocatore della macchina a RaspyHub"

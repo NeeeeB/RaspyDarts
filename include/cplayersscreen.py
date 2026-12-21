@@ -20,7 +20,7 @@ import time
 
 import pygame
 
-from include import cavatars, cghost, cpaths
+from include import cavatars, cghost, cimposed, cpaths
 
 # Keys (the same lists as include/cscreen.py)
 ENTER_KEYS = ['enter', 'BTN_GAMEBUTTON', 'BTN_VALIDATE', 'SB', 'DB', 'BTN_NEXTPLAYER']
@@ -730,6 +730,9 @@ class PlayersScreen:
             elif key in ENTER_KEYS and selected == TOURNAMENT:
                 if self.choose_match(players):
                     selected = FINAL
+                    if cimposed.imposed_sets(screen) in (1, 2, 3, 5, 10):
+                        # The sets imposed by the tournament
+                        sets = cimposed.imposed_sets(screen)
             # (the button « - » on the button of a tile to take its player out : that player too)
             elif (key in MINUS_KEYS and (player is not None or selected > REMOVE) or key in ENTER_KEYS and selected > REMOVE) and count > 1:
                 index = player if player is not None else selected - REMOVE
@@ -746,6 +749,8 @@ class PlayersScreen:
             elif key == '*' and player is not None and players_color is not None:
                 # As before : the list of the colours
                 self.colour_list(players, player, players_color)
+            elif key in ENTER_KEYS and selected == SETS and cimposed.imposed_sets(screen) is not None and not online:
+                cimposed.refuse(screen)
             elif key in ENTER_KEYS and selected == SETS:
                 value = screen.dropdown(zones[SETS].x, zones[SETS].y, [(x, x) for x in (1, 2, 3, 5, 10)], width=2 * screen.res_x_16)
                 if value != 'escape':
@@ -947,7 +952,11 @@ class PlayersScreen:
         tournament = item['tournament']
         players[:] = [item['player_name'], item['opponent_name']]
         match = {'match': item['match'], 'players': list(players), 'game': tournament.get('game'),
-                 'family': tournament.get('family') or 'any', 'target': None}
+                 'family': tournament.get('family') or 'any', 'target': None, 'options': None, 'sets': None}
+        if tournament.get('options_free') is False and isinstance(tournament.get('options'), dict) and tournament.get('game'):
+            # Options imposées : its options of rules and its sets locked (include/cimposed.py)
+            match['options'] = dict(tournament['options'])
+            match['sets'] = tournament.get('sets')
         found = self.game_file(tournament.get('game'))
         if found is not None:
             # The game of the tournament : straight to its options after Continuer
@@ -956,8 +965,10 @@ class PlayersScreen:
         screen.tournament_match = match
         screen.logs.info(f"RaspyHub : tournament match {item['match']} chosen ({tournament.get('name')})")
         rules = tournament.get('rules') or ''
-        screen.message([str(tournament.get('name') or ''), rules] if rules else [str(tournament.get('name') or '')],
-                       3500, None, 'middle', 'big')
+        lines = [str(tournament.get('name') or '')] + ([rules] if rules else [])
+        if match['options'] is not None:
+            lines.append(self.translate('tournament-options-imposed'))
+        screen.message(lines, 3500, None, 'middle', 'big')
         return True
 
     @staticmethod
@@ -1618,7 +1629,13 @@ class PlayersScreen:
                 fields.append((KIND, 'player-field-level', translate(cavatars.ROBOT_LEVELS[level][1])))
             else:
                 from include import craspyhub    # pylint: disable=import-outside-toplevel
-                if craspyhub.linked():
+                if craspyhub.linked() and fixed_name:
+                    # The account online : the player of the borne (linked to RaspyHub) it is
+                    alias = self.online_alias(name)
+                    fields.append((ACCOUNT, 'player-field-raspyhub',
+                                   translate('raspyhub-online-is').replace('{name}', alias) if alias
+                                   else translate('raspyhub-player-none')))
+                elif craspyhub.linked():
                     # His account of RaspyHub (the borne linked to RaspyHub)
                     account = craspyhub.account_of(cavatars.shown_name(old))
                     fields.append((ACCOUNT, 'player-field-raspyhub',
@@ -1804,6 +1821,8 @@ class PlayersScreen:
                 chosen = self.colour_list(None, index, {})
                 if chosen is not False:
                     colour = chosen
+            elif key in ENTER_KEYS and selected == ACCOUNT and not robot and fixed_name:
+                self.online_account(name)
             elif key in ENTER_KEYS and selected == ACCOUNT and not robot:
                 typed = self.account(cavatars.shown_name(old), name)
                 if typed and typed != name:
@@ -1852,6 +1871,35 @@ class PlayersScreen:
                             self.avatars.choose(old, following)
             elif key in ENTER_KEYS and selected >= AVATAR and selected - AVATAR < len(flat):
                 avatar = flat[selected - AVATAR]
+
+    @staticmethod
+    def online_alias(name):
+        '''
+        The player of the borne the account online name is (its games counted for him), None : nobody
+        '''
+        from include import craspyhub    # pylint: disable=import-outside-toplevel
+        uid = craspyhub.online_accounts().get(name)
+        return next((local for local, linked_uid in craspyhub.linked_players() if linked_uid == uid), None) if uid else None
+
+    def online_account(self, name):
+        '''
+        The line RaspyHub of the account online : which player of the borne linked to RaspyHub it is
+        (his games online counted for him on RaspyHub), or nobody. Nothing changed on RaspyHub
+        '''
+        from include import craspyhub    # pylint: disable=import-outside-toplevel
+        translate = self.translate
+        players = craspyhub.linked_players()
+        if not players:
+            self.screen.message([translate('raspyhub-online-no-player')], 3000, self.screen.colorset['menu-ko'])
+            return
+        current = craspyhub.online_accounts().get(name)
+        items = [(uid, local, None) for local, uid in players]
+        items.append(('none', translate('raspyhub-online-nobody'), None))
+        answer = self.pick_list(translate('raspyhub-online-title').replace('{name}', name), items, current or 'none')
+        if answer in (None, False) or answer == current or (answer == 'none' and not current):
+            return
+        craspyhub.set_online_account(name, None if answer == 'none' else answer)
+        self.screen.logs.info(f"RaspyHub : online account {name} -> {answer}")
 
     def account(self, saved, name):
         '''

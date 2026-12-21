@@ -9454,7 +9454,7 @@ msgid "myplayers-erase-question"
 msgstr "Alles von {name} löschen?"
 
 msgid "myplayers-erase-explanation"
-msgstr "Statistiken, Trophäen, Punkte, Fotos und die Darts seines Roboters. Was bereits an RaspyStats gesendet wurde, bleibt auf dem Server."
+msgstr "Statistiken, Trophäen, Punkte, Fotos und die Darts seines Roboters. Was bereits an RaspyHub gesendet wurde, bleibt auf dem Server."
 
 msgid "myplayers-merge"
 msgstr "Zusammenführen mit…"
@@ -12370,7 +12370,7 @@ msgid "logs-sent-title"
 msgstr "Gesendet!"
 
 msgid "logs-sent-code"
-msgstr "Code der Sendung"
+msgstr "Übertragungscode"
 
 msgid "logs-sent-id"
 msgstr "Kennung des Automaten: {id}"
@@ -12979,7 +12979,7 @@ msgid "Lecture…"
 msgstr "Wird gelesen…"
 
 msgid "raspyhub-player-by-phone"
-msgstr "Eigenes Konto, mit seinem Handy"
+msgstr "Eigenes Konto, mit dem eigenen Handy"
 
 msgid "raspyhub-player-managed"
 msgstr "Vom Besitzer verwaltetes Konto"
@@ -13041,3 +13041,24 @@ msgstr "Nicht genug Platz: {size} MB nötig"
 msgid "voice-pack-error"
 msgstr "Installation fehlgeschlagen, später erneut versuchen"
 
+
+msgid "tournament-imposed"
+msgstr "Vom Turnier vorgegeben"
+
+msgid "tournament-imposed-short"
+msgstr "vorgegeben"
+
+msgid "tournament-options-imposed"
+msgstr "Optionen und Sätze vom Turnier vorgegeben"
+
+msgid "raspyhub-online-is"
+msgstr "Konto von {name}"
+
+msgid "raspyhub-online-title"
+msgstr "Das Online-Konto {name} gehört:"
+
+msgid "raspyhub-online-nobody"
+msgstr "Niemand an diesem Automaten"
+
+msgid "raspyhub-online-no-player"
+msgstr "Verbinden Sie zuerst einen Spieler des Automaten mit RaspyHub"

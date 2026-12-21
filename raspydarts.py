@@ -44,6 +44,7 @@ from subprocess import Popen
 from include import ctrophies
 from include import cerrors
 from include import cpower
+from include import cimposed
 
 from threading import Event
 
@@ -241,6 +242,7 @@ from include import cjournal
 from include import craspyhub
 from include import cchat
 from include import cspectator
+from include import clive
 from include import cgallery
 from include import cthemecatalog
 
@@ -712,6 +714,9 @@ def match_presence(playing=False):
                                 server=f'{servername}:{serverport}' if online else '',
                                 players=[player.name for player in players] if online else ())
         display.emotes.play(online)
+        if not online:
+            # RaspyHub (« En direct ») : the game left
+            clive.leave()
         if online:
             # (until the room is left : on the screen of the winner too)
             display.medias.play(True)
@@ -720,14 +725,22 @@ def match_presence(playing=False):
 
 def publish_match():
     '''
-    Online game created by this borne : its state for the spectators (no network here)
+    Online game : its state for the spectators (no network here). The salon of the server of the
+    games : from the borne which created the game ; RaspyHub (« En direct ») : from each borne,
+    with the uid of its own players
     '''
     global spectators_error
-    if net_status != 'YOUAREMASTER' or game_type not in ('netcreate', 'netjoin'):
+    if net_status not in ('YOUAREMASTER', 'YOUARESLAVE') or game_type not in ('netcreate', 'netjoin'):
         return
     try:
-        cspectator.publish(display, game, players, netgamename, f'{servername}:{serverport}',
-                           actual_round, actual_player, Set + 1, nb_sets)
+        state = cspectator.snapshot(game, players, netgamename, f'{servername}:{serverport}',
+                                    actual_round, actual_player, Set + 1, nb_sets)
+        if state is None:
+            return
+        if net_status == 'YOUAREMASTER':
+            cspectator.publish(display, state)
+        clive.publish(dict(state, game=Game), [player.name for player in players
+                                               if player.name not in display.remote_players], logs)
     except Exception as error:
         # Once : this is called at each dart
         if not spectators_error:
@@ -1404,8 +1417,7 @@ try:
                         local_before_network = list(local_players or [])
                     from include.cnetidentity import network_players
                     nb_sets, players_list, competition_mode = network_players(display, players_bank, players_favorite_color,
-                                                                               dispatcher.get_colors())
-                    nb_sets = 1
+                                                                               dispatcher.get_colors(), nb_sets)
                 else:
                     if local_before_network is not None:
                         # Back to a local game : its players again
@@ -2022,6 +2034,8 @@ try:
                     # (the room of this game left : its options as they were chosen)
                     game_options.update(kept_options[1])
                 kept_options = None
+                # A match of a tournament with its options imposed : set, locked on the screen of the options
+                cimposed.apply(display, Game, game_options if game_type == 'local' else None)
 
                 dispatcher.publish('menu', limit=['TARGET', 'STRIP', 'OTHER'])
                 # A favorite (list Favoris, button of the main menu) : no screen of options, its
@@ -2038,6 +2052,11 @@ try:
                     logs.info(f"Favorite game {Game} : its options, no screen of options")
                 else:
                     game_options = display.options_menu(game_options, Game.replace(' ', '_'), players_count, versionGame)
+                if isinstance(game_options, dict) and display.locked_options:
+                    # (whatever way they were chosen : those of the tournament)
+                    cimposed.apply(display, Game, game_options)
+                    display.game_options = game_options
+                display.locked_options = set()
                 if game_options == 'escape':
                     # Straight to a game : its list was not shown, back to the players
                     target = display.menu_target if game_type == 'local' else None
@@ -3648,7 +3667,7 @@ try:
                         cjournal.add(summary, players, Game, 'online' if net_status is not None else 'borne',
                                      Sets[0][1], display.remote_players, logs,
                                      getattr(net_client, "remote_uids", None) if net_status is not None else None,
-                                     match_id)
+                                     match_id, cimposed.played(game_options))
                         # The borne linked to RaspyHub : the game of its linked players sent (include/craspyhub.py)
                         craspyhub.send_games_later(version, logs)
                         if net_status is not None:
