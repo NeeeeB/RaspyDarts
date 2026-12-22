@@ -14,7 +14,7 @@ import zipfile
 from include import cspeech
 
 # Where index.json and the packs are (tools/build_voice_pack.py)
-PACKS_URL = 'https://github.com/NeeeeB/RaspyDarts/releases/download/voix-1/'
+PACKS_URL = 'https://github.com/NeeeeB/RaspyDarts/releases/download/voix-sherpa-1/'
 # Sherpa-ONNX (sherpa-onnx, sherpa-onnx-core), from the size of its ARM packages, in bytes :
 # downloaded, then on the card (with its venv)
 ENGINE_DOWNLOAD = 25 * 10 ** 6
