@@ -13022,6 +13022,15 @@ msgstr "Ton: Siegesmusik"
 msgid "modern_voice"
 msgstr "Moderne Stimme"
 
+msgid "modern-voice-no"
+msgstr "Nein"
+
+msgid "modern-voice-female"
+msgstr "Frau"
+
+msgid "modern-voice-male"
+msgstr "Mann"
+
 msgid "voice-pack-search"
 msgstr "Stimme wird gesucht..."
 

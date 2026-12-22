@@ -13023,6 +13023,15 @@ msgstr "Sound: victory music"
 msgid "modern_voice"
 msgstr "Modern voice"
 
+msgid "modern-voice-no"
+msgstr "No"
+
+msgid "modern-voice-female"
+msgstr "Woman"
+
+msgid "modern-voice-male"
+msgstr "Man"
+
 msgid "voice-pack-search"
 msgstr "Looking for the voice..."
 

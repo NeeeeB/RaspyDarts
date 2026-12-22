@@ -12594,6 +12594,15 @@ msgstr "Son : musique de victoire"
 msgid "modern_voice"
 msgstr "Voix moderne"
 
+msgid "modern-voice-no"
+msgstr "Non"
+
+msgid "modern-voice-female"
+msgstr "Femme"
+
+msgid "modern-voice-male"
+msgstr "Homme"
+
 msgid "voice-pack-search"
 msgstr "Recherche de la voix..."
 

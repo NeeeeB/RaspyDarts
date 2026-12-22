@@ -229,6 +229,7 @@ from include import cvideos
 from include import cimages
 from include import cupdate
 from include import cvoice
+from include import cspeech
 from include import cvoicepack
 #from include import cplayer
 from include import cscreen
@@ -1853,13 +1854,15 @@ try:
                     cust = display.customization_menu(Config.config['SectionGlobals'], dispatcher.get_colors())
                     if cust != 'escape':
                         before = Config.config['SectionGlobals']
-                        voice_before = str(before.get('modern_voice', False)).lower() in ('true', '1')
+                        voice_before = cspeech.choice(before.get('modern_voice', False))
                         locale_before = before.get('locale')
-                        voice_wanted = str(cust.get('modern_voice', False)).lower() in ('true', '1')
-                        # Modern voice turned on, or another language : its pack proposed
-                        if voice_wanted and (not voice_before or cust.get('locale') != locale_before):
-                            if not cvoicepack.offer(display, str(cust.get('locale'))[:2]) and not voice_before:
-                                cust['modern_voice'] = False
+                        voice_wanted = cspeech.choice(cust.get('modern_voice', False))
+                        # Modern voice turned on, another voice or another language : its pack proposed
+                        same_locale = cust.get('locale') == locale_before
+                        if voice_wanted != 'no' and (voice_wanted != voice_before or not same_locale):
+                            voice = cspeech.voice_of(str(cust.get('locale'))[:2], voice_wanted)
+                            if not cvoicepack.offer(display, voice) and (voice_before == 'no' or same_locale):
+                                cust['modern_voice'] = voice_before
                         Config.config['SectionGlobals'] = cust
                         Config.write_file()
                         display.prepare_voices()

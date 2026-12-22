@@ -13031,6 +13031,15 @@ msgstr "Geluid: overwinningsmuziek"
 msgid "modern_voice"
 msgstr "Moderne stem"
 
+msgid "modern-voice-no"
+msgstr "Nee"
+
+msgid "modern-voice-female"
+msgstr "Vrouw"
+
+msgid "modern-voice-male"
+msgstr "Man"
+
 msgid "voice-pack-search"
 msgstr "Stem zoeken..."
 

@@ -2,7 +2,7 @@
 Modern voice (Piper voices run by Sherpa-ONNX) : the sentences are computed in advance, saved
 as .wav files and played instead of the sounds of the game and of espeak.
 
-One folder a language, ~/.raspydarts/voices/<lang>/ : the files of the voice pack downloaded
+Two voices a language, « fr » (woman) and « fr-male » : one folder each, ~/.raspydarts/voices/<voice>/ : the files of the voice pack downloaded
 (include/cvoicepack.py), its model (.onnx, tokens.txt, espeak-ng-data/), and what is computed on
 the cabinet afterwards (the names of the players, the sentences added by an update).
 The sentences known in advance :
@@ -23,11 +23,17 @@ import unicodedata
 
 from include import cplatform
 
-# The model of the voice of each language with a pack
+# The choices of the setting « Voix moderne » (modern_voice)
+CHOICES = ('no', 'female', 'male')
+
+# The model of each voice with a pack
 MODELS = {'fr': 'fr_FR-siwis-medium.onnx', 'en': 'en_GB-jenny_dioco-medium.onnx', 'de': 'de_DE-kerstin-medium.onnx',
-          'es': 'es_ES-sharvard-medium.onnx', 'it': 'it_IT-serena-medium.onnx', 'nl': 'nl_BE-nathalie-medium.onnx'}
-# The speaker in a model of several (sharvard : 1 is the woman)
-SPEAKERS = {'es': 1}
+          'es': 'es_ES-sharvard-medium.onnx', 'it': 'it_IT-serena-medium.onnx', 'nl': 'nl_BE-nathalie-medium.onnx',
+          'fr-male': 'fr_FR-tom-medium.onnx', 'en-male': 'en_GB-alan-medium.onnx',
+          'de-male': 'de_DE-thorsten-medium.onnx', 'es-male': 'es_ES-sharvard-medium.onnx',
+          'it-male': 'it_IT-riccardo-x_low.onnx', 'nl-male': 'nl_NL-pim-medium.onnx'}
+# The speaker in a model of several (sharvard : 0 is the man, 1 the woman)
+SPEAKERS = {'es': 1, 'es-male': 0}
 
 # The engine. 1.13 : the last versions reading a text by themselves (2.0 left espeak-ng out)
 ENGINE_VERSION = '1.13.8'
@@ -40,6 +46,25 @@ RECORD = 'phrases.txt'
 # Sentences with the name of a player (keys of the translations)
 NAME_PHRASES = ('{name} au service', 'Jeu {name}', 'Manche {name}', 'Jeu, Set et Match {name}',
                 'Avantage {name}', '{name} est éliminé')
+
+
+def choice(value):
+    '''
+    The setting as one of CHOICES, « no » for anything else
+    '''
+    value = str(value).lower()
+    return value if value in CHOICES else 'no'
+
+
+def voice_of(lang, chosen):
+    '''
+    The voice of this language for this choice
+    '''
+    return f'{lang}-male' if chosen == 'male' else lang
+
+
+def language(voice):
+    return voice.split('-')[0]
 
 
 def glibc():
@@ -180,7 +205,7 @@ def missing(root_dir, lang):
     or with a file made from another text (corrected by an update)
     '''
     try:
-        sentences = read_list(os.path.join(root_dir, 'voices', 'phrases', f'{lang}.txt'))
+        sentences = read_list(os.path.join(root_dir, 'voices', 'phrases', f'{language(lang)}.txt'))
     except OSError:
         return []
     there = {name for _, name in sentences if os.path.isfile(os.path.join(pack_folder(lang), name))}

@@ -1,5 +1,5 @@
 '''
-Builds the voice pack of a language from voices/phrases/<lang>.txt : the sounds, the model of the
+Builds the pack of a voice (« fr », « fr-male »...) from voices/phrases/<lang>.txt : the sounds, the model of the
 voice (names computed on the cabinet) and its licence, in voix-<lang>.zip, and the index.json the
 cabinet reads (size and digest). Run with a Python having onnx and sherpa-onnx
 (cspeech.ENGINE_VERSION) :
@@ -65,7 +65,7 @@ def main():
     voice = os.path.join(args.out, f'{args.lang}-model')
     model = convert(os.path.join(args.models, cspeech.MODELS[args.lang]), voice)
     shutil.copytree(args.espeak_data, os.path.join(voice, 'espeak-ng-data'), dirs_exist_ok=True)
-    sentences = cspeech.read_list(os.path.join(ROOT, 'voices', 'phrases', f'{args.lang}.txt'))
+    sentences = cspeech.read_list(os.path.join(ROOT, 'voices', 'phrases', f'{cspeech.language(args.lang)}.txt'))
     generate(model, [(text, os.path.join(sounds, name)) for text, name in sentences],
              cspeech.SPEAKERS.get(args.lang, 0))
 
@@ -75,7 +75,7 @@ def main():
         files += [(os.path.join(folder, name), os.path.relpath(os.path.join(folder, name), voice).replace(os.sep, '/'))
                   for name in names]
     # The texts of these sounds : a correction of the list is seen by the cabinet
-    files.append((os.path.join(ROOT, 'voices', 'phrases', f'{args.lang}.txt'), cspeech.RECORD))
+    files.append((os.path.join(ROOT, 'voices', 'phrases', f'{cspeech.language(args.lang)}.txt'), cspeech.RECORD))
     files.append((os.path.join(ROOT, 'voices', 'LICENCE.txt'), 'LICENCE.txt'))
     archive = os.path.join(args.out, f'voix-{args.lang}.zip')
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as pack:

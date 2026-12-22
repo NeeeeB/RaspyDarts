@@ -9007,7 +9007,7 @@ class Screen(pygame.Surface):
             if option in ('endgamestats', 'bypass-stats', 'onscreenbuttons', 'fullscreen',
                     'keeporder', 'players_turn_order', 'play_firstname', 'nextplayer_music', 'print_dartstroke', 'light_target', 'light_strip', 'idle_light',
                     'competition_mode', 'exhibition_mode', 'illumination_mode', 'fast_games_mode', 'only_favorites_games_mode', 'check_for_updates', 'send_stats',
-                    'dmd_shutdown', 'dmd_player_color', 'direct_play', 'game_intro_video', 'modern_voice'):
+                    'dmd_shutdown', 'dmd_player_color', 'direct_play', 'game_intro_video'):
                 option_type = 'check'
                 option_values = []
                 if customization[option] == 'False' or customization[option] is False:
@@ -9088,6 +9088,11 @@ class Screen(pygame.Surface):
                 option_type = 'dropdown'
                 option_values = cdirectplay.choices(self.lang.translate, self.favorites())
                 customization[option] = customization[option] or ''
+            elif option == 'modern_voice':
+                # No, the voice of a woman or of a man (include/cspeech.py)
+                option_type = 'dropdown'
+                option_values = [(value, f'modern-voice-{value}') for value in cspeech.CHOICES]
+                customization[option] = cspeech.choice(customization[option])
             elif option == 'smooth_edges':
                 # Bords lisses (include/cshapes.py) : read at the start
                 option_type = 'dropdown'
@@ -16973,29 +16978,34 @@ class Screen(pygame.Surface):
 
     def modern_voice(self):
         '''
-        Setting « Voix moderne » (include/cspeech.py), its pack there for the language of the game
+        The voice of the setting « Voix moderne » (include/cspeech.py) for the language of the game,
+        None without it
         '''
-        return (str(self.config.get_value('SectionGlobals', 'modern_voice', False)).lower() in ('true', '1')
-                and cspeech.supported())
+        chosen = cspeech.choice(self.config.get_value('SectionGlobals', 'modern_voice', False))
+        if chosen == 'no' or not cspeech.supported():
+            return None
+        return cspeech.voice_of(self.lang.lang, chosen)
 
     def prepare_voices(self, names=()):
         '''
         The sentences of these players, and those of the list added or corrected by an update,
         computed in the background (nothing without the modern voice)
         '''
-        if not self.modern_voice():
+        voice = self.modern_voice()
+        if not voice:
             return
         generator = cspeech.generator(self.config.root_dir, self.logs)
-        generator.ask_files(self.lang.lang, cspeech.missing(self.config.root_dir, self.lang.lang), again=True)
-        generator.ask(self.lang.lang, [text for name in names for text in cspeech.texts_of(name, self.lang.translate)])
+        generator.ask_files(voice, cspeech.missing(self.config.root_dir, voice), again=True)
+        generator.ask(voice, [text for name in names for text in cspeech.texts_of(name, self.lang.translate)])
 
     def sound_file(self, filename):
         '''
         The file of a sound : the one of the modern voice instead of the one of the game
         '''
         found = self.file_class.get_full_filename(filename, 'sounds')
-        if self.modern_voice():
-            return cspeech.replacement(self.config.root_dir, self.lang.lang, filename, found)
+        voice = self.modern_voice()
+        if voice:
+            return cspeech.replacement(self.config.root_dir, voice, filename, found)
         return found
 
     def speech(self, text, speed=None, family='speech'):
@@ -17003,13 +17013,14 @@ class Screen(pygame.Surface):
         The modern voice if the sentence has its file, else the espeak vocal synthetiser
         '''
         try:
-            if self.modern_voice():
-                path = cspeech.find(self.lang.lang, text)
+            voice = self.modern_voice()
+            if voice:
+                path = cspeech.find(voice, text)
                 if path:
                     self.play_sound(path, family=family)
                     return True
                 # Ready for the next time
-                cspeech.generator(self.config.root_dir, self.logs).ask(self.lang.lang, [text])
+                cspeech.generator(self.config.root_dir, self.logs).ask(voice, [text])
             # espeak : amplitude 0 to 200 (100 by default : the voice about 7 dB under the sounds of
             # the game, measured -22 LUFS against -12 to -17) ; 180 at the full volume : -17 LUFS,
             # its peaks under 0 dBFS (200 went over)

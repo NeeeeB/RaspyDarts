@@ -27,4 +27,29 @@ nl : modèle nl_BE-nathalie-medium
   Données : https://github.com/OHF-Voice/voice-datasets
   Licence : CC0
 
+Voix d'homme :
+
+fr-male : modèle fr_FR-tom-medium
+  Licence : AGPL 3.0, https://www.gnu.org/licenses/agpl-3.0.html
+
+en-male : modèle en_GB-alan-medium
+  Données : https://github.com/MycroftAI/mimic3-voices (voices/en_UK/apope_low)
+  Licence : tous droits réservés (Mycroft AI), usage commercial interdit
+
+de-male : modèle de_DE-thorsten-medium
+  Données : https://github.com/thorstenMueller/Thorsten-Voice
+  Licence : CC0
+
+es-male : modèle es_ES-sharvard-medium, voix « M »
+  Données : https://datashare.ed.ac.uk/handle/10283/574
+  Licence : CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+
+it-male : modèle it_IT-riccardo-x_low
+  Données : https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/
+  Licence : voir l'adresse
+
+nl-male : modèle nl_NL-pim-medium
+  Données : voir la fiche du modèle (piper-voices, nl/nl_NL/pim)
+  Licence : CC0
+
 Paquets de voix créés par : python tools/build_voice_pack.py <langue> --models <dossier des .onnx> --espeak-data <dossier> --out <dossier>

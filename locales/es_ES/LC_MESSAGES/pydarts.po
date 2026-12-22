@@ -13027,6 +13027,15 @@ msgstr "Sonido: música de victoria"
 msgid "modern_voice"
 msgstr "Voz moderna"
 
+msgid "modern-voice-no"
+msgstr "No"
+
+msgid "modern-voice-female"
+msgstr "Mujer"
+
+msgid "modern-voice-male"
+msgstr "Hombre"
+
 msgid "voice-pack-search"
 msgstr "Buscando la voz..."
 
