@@ -46,6 +46,7 @@ from include import cerrors
 from include import cpower
 from include import cimposed
 
+import threading
 from threading import Event
 
 try:
@@ -93,7 +94,10 @@ try:
     ####
     # LOAD colorset
     ####
-    # Through get_value : the name of a renamed theme (remi, sombre) gives the folder which exists
+    # A theme made on another one (clair, made on sombre) : the files it does not have, taken from it
+    from include import cthemebase
+    cthemebase.complete_all(Config.themes_dir, logs)
+    # Through get_value : the name of a renamed theme (remi, sombre ; clear, clair) gives the folder which exists
     colorset_theme = Config.get_value('SectionGlobals', 'colorset')
     # For random files
     File = cfiles.Cfile(Config, logs, theme=colorset_theme)
@@ -337,6 +341,19 @@ image_player = cimages.Images(logs, File, level=video_level)
 display = cscreen.Screen(Config, logs, File, Lang, rpi, dmd, video_player, image_player, Font=font, wait_event_time=wait_event_time)
 
 image_player.set_display(display)
+
+def settings_ahead():
+    '''
+    What Paramétrage du jeu asks the system (the modes of the screen, the Wi-Fi), asked once
+    while the menu shows : the screen opens at once
+    '''
+    try:
+        display.screen_modes()
+        from include import cwifi   # pylint: disable=import-outside-toplevel
+        cwifi.device()
+    except Exception as error:     # pylint: disable=broad-except
+        logs.log('WARNING', f"Settings asked ahead : {error}")
+threading.Thread(target=settings_ahead, daemon=True).start()
 
 rpi.set_play_sound(display.play_sound)
 rpi.set_send_insult(dmd.send_insult)
@@ -611,6 +628,8 @@ try:
     competition_mode = bool(Config.get_value('SectionGlobals', 'competition_mode'))
 except:
     competition_mode = False
+# The game in progress counted in the statistics (Statistiques on the screen of the players)
+game_counted = True
 
 #logs.debug(f"Solo option is set to : {solo}s")
 logs.debug(f"print_dartstroke option is set to : {print_dartstroke}")
@@ -1715,6 +1734,16 @@ try:
                         elif setup == 'test-toys':
                             display.test_toys_menu()
 
+                        elif setup in ('setup-card', 'setup-target-leds'):
+                            # THE CARD AND THE READING OF THE DARTS, THE LED OF THE TARGET : the screens of the wizard
+                            display.led_servers = led_servers
+                            changed = display.wizard_part('card' if setup == 'setup-card' else 'target_leds')
+                            config_leds = Config.read_file("Raspberry_Leds")
+                            config_target_leds = Config.read_file("LEDTarget")
+                            if changed == 'restart':
+                                game_type = 'restart'
+                                break
+
                         elif setup == 'reset':
                             response = display.wait_validation("reinit-question")
                             if response:
@@ -2496,8 +2525,15 @@ try:
             turn_end_sound = None
             # (its end recorded in the statistics by the game, else by this loop : see below) ; the robots,
             # the ghosts and the players of the other bornes not counted in the statistics of this borne
+            # Statistiques Non on the screen of the players : the game kept out of the statistics (of the
+            # players, of the day, the records, the journal and RaspyHub), its trophies won ; an online game and
+            # a match of a tournament always counted (their result is given to the server)
+            game_counted = getattr(display, 'stats_counted', True) or net_status is not None \
+                or display.tournament_match is not None
+            if not game_counted:
+                logs.info(f"{Game} : out of the statistics (chosen on the screen of the players)")
             ctrophies.game_started([player.name for player in players if player.computer or cghost.is_ghost(player.name)]
-                                   + list(display.remote_players))
+                                   + list(display.remote_players), stats=game_counted)
             # (the figures of its players : the journal of the games, the server of an online game)
             online_result = None
             send_stats(Game, players_count, game_options, Config.rpi_version, "start", competition_mode, play_id, version, set_number=Set + 1, network=game_type in ('netjoin', 'netcreate'))
@@ -3161,10 +3197,11 @@ try:
                         logs.debug(f"You pushed {dart_stroke}")
 
                         players[actual_player].add_histo(dart_stroke)
-                        if not players[actual_player].computer and not magickey \
+                        if not players[actual_player].computer and not magickey and game_counted \
                                 and players[actual_player].name not in display.remote_players:
                             # What he aimed at (the segments lit) and where it landed : his ghost learns
-                            # (the players of the other bornes : by their own borne)
+                            # (the players of the other bornes : by their own borne ; a game out of the
+                            # statistics : not his ghost either)
                             cghost.record(players[actual_player].name, rpi.target_leds, dart_stroke.upper(), logs)
                         # The only count of the darts for the averages (PPD, PPR) : before the game uses them
                         players[actual_player].count_dart()
@@ -3395,9 +3432,11 @@ try:
                     # The turn ends (not the game) : its memories seen before the band covers the card
                     if post_dart not in (2, 3) and (player_launch == game.nb_darts or post_dart == 1):
                         wait_memories()
-                    # DISPLAY RELEASE DARTS IF SOLO ENABLED
+                    # DISPLAY RELEASE DARTS IF SOLO ENABLED (the turn ended by the game before the 3rd dart
+                    # too : over the score at the 01, a number missed... post_dart 1)
                     if  (release_time > 0
-                            and (player_launch == game.nb_darts or (dart_stroke in ('BTN_NEXTPLAYER', 'PLAYERBUTTON') and player_launch < game.nb_darts))
+                            and (player_launch == game.nb_darts or post_dart == 1
+                                 or (dart_stroke in ('BTN_NEXTPLAYER', 'PLAYERBUTTON') and player_launch < game.nb_darts))
                             and post_dart not in (2,3)):
                         rpi.light_toys(['LIGHT_LASER'], False)
                         dispatcher.publish('release', limit=['TARGET', 'STRIP', 'OTHER'])
@@ -3728,12 +3767,13 @@ try:
                             if display.menu_target is not None and display.menu_target == tournament.get('target'):
                                 display.menu_target = None
                             display.tournament_match = None
-                        cjournal.add(summary, players, Game, 'online' if net_status is not None else 'borne',
-                                     Sets[0][1], display.remote_players, logs,
-                                     getattr(net_client, "remote_uids", None) if net_status is not None else None,
-                                     match_id, cimposed.played(game_options))
-                        # The borne linked to RaspyHub : the game of its linked players sent (include/craspyhub.py)
-                        craspyhub.send_games_later(version, logs)
+                        if game_counted:
+                            cjournal.add(summary, players, Game, 'online' if net_status is not None else 'borne',
+                                         Sets[0][1], display.remote_players, logs,
+                                         getattr(net_client, "remote_uids", None) if net_status is not None else None,
+                                         match_id, cimposed.played(game_options))
+                            # The borne linked to RaspyHub : the game of its linked players sent (include/craspyhub.py)
+                            craspyhub.send_games_later(version, logs)
                         if net_status is not None:
                             net_client.send_result(summary)
                 except Exception as error:    # pylint: disable=broad-except
@@ -3929,6 +3969,9 @@ try:
             # The statistics of the game (its records written in the local DB at its end)
             if last_game_screen == 'stats':
                 show_stats()
+            # A game out of the statistics : its records (written for the screens of its end) taken out again
+            if not game_counted:
+                scores.forget_game(logs)
 
             # Exiting if it was direct_play mode and that the user pressed escape
             if stats_screen == 'escape' and direct_play:
