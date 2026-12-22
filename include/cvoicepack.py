@@ -1,6 +1,6 @@
 '''
 The voice pack of the modern voice (include/cspeech.py) : proposed, downloaded, checked, then put
-in place in one piece ; Piper installed the first time. Nothing is changed when something fails.
+in place in one piece ; Sherpa-ONNX installed the first time. Nothing is changed when something fails.
 '''
 
 import hashlib
@@ -15,9 +15,12 @@ from include import cspeech
 
 # Where index.json and the packs are (tools/build_voice_pack.py)
 PACKS_URL = 'https://github.com/NeeeeB/RaspyDarts/releases/download/voix-1/'
-# Piper (piper-tts, onnxruntime, numpy), measured on a Pi 4, in bytes : downloaded, then on the card
-ENGINE_DOWNLOAD = 75 * 10 ** 6
-ENGINE_SIZE = 200 * 10 ** 6
+# Sherpa-ONNX (sherpa-onnx, sherpa-onnx-core), from the size of its ARM packages, in bytes :
+# downloaded, then on the card (with its venv)
+ENGINE_DOWNLOAD = 25 * 10 ** 6
+ENGINE_SIZE = 100 * 10 ** 6
+# Folder of the archive kept as it is : the pronunciation rules of the model
+DATA_FOLDER = 'espeak-ng-data/'
 
 
 def packs_url():
@@ -34,9 +37,9 @@ def pack_of(lang):
 
 def room_needed(pack):
     '''
-    The archive and its files side by side during the installation, Piper the first time
+    The archive and its files side by side during the installation, the engine the first time
     '''
-    return pack['size'] + pack['unpacked'] + (0 if cspeech.piper_python() else ENGINE_SIZE)
+    return pack['size'] + pack['unpacked'] + (0 if cspeech.engine_python() else ENGINE_SIZE)
 
 
 def to_download(lang, pack):
@@ -44,7 +47,7 @@ def to_download(lang, pack):
     What is still to be fetched, said in the question
     '''
     return ((0 if cspeech.installed(lang) else pack['size'])
-            + (0 if cspeech.piper_python() else ENGINE_DOWNLOAD))
+            + (0 if cspeech.engine_python() else ENGINE_DOWNLOAD))
 
 
 def room_free():
@@ -73,19 +76,30 @@ def download(pack, path, progress):
 
 def install_engine():
     '''
-    Piper in ~/.raspydarts/piper (nothing when it is already there)
+    Sherpa-ONNX in ~/.raspydarts/sherpa (nothing when it is already there)
     '''
-    if cspeech.piper_python():
+    if cspeech.engine_python():
         return
-    venv = os.path.join(cspeech.piper_folder(), 'venv')
+    venv = os.path.join(cspeech.engine_folder(), 'venv')
     try:
         subprocess.run(['python3', '-m', 'venv', venv], check=True, capture_output=True, timeout=600)
-        subprocess.run([os.path.join(venv, 'bin', 'pip'), 'install', '--only-binary=:all:', 'piper-tts', 'soundfile'],
+        subprocess.run([os.path.join(venv, 'bin', 'pip'), 'install', '--only-binary=:all:',
+                        f'sherpa-onnx=={cspeech.ENGINE_VERSION}'],
                        check=True, capture_output=True, timeout=1800)
     except (OSError, subprocess.SubprocessError):
         # (half installed : it would be taken as installed)
         shutil.rmtree(venv, ignore_errors=True)
         raise
+
+
+def expected(name):
+    '''
+    A plain file, or one of the folder of the pronunciation rules : nothing written elsewhere
+    '''
+    parts = name.rstrip('/').split('/')
+    if any(part in ('', '.', '..') or '\\' in part or ':' in part for part in parts):
+        return False
+    return len(parts) == 1 or name.startswith(DATA_FOLDER)
 
 
 def install(lang, pack, progress):
@@ -101,8 +115,7 @@ def install(lang, pack, progress):
         download(pack, archive, progress)
         shutil.rmtree(aside, ignore_errors=True)
         with zipfile.ZipFile(archive) as content:
-            # Plain files only : nothing written outside the folder
-            if any(name != os.path.basename(name) or name in ('', '.', '..') for name in content.namelist()):
+            if not all(expected(name) for name in content.namelist()):
                 raise ValueError('unexpected file in the archive')
             content.extractall(aside)
         if not os.path.isfile(os.path.join(aside, cspeech.MODELS[lang])):
@@ -111,6 +124,9 @@ def install(lang, pack, progress):
         os.makedirs(target, exist_ok=True)
         # The model last : the pack is there once everything is (cspeech.installed)
         for name in sorted(os.listdir(aside), key=lambda name: name == cspeech.MODELS[lang]):
+            # (a folder is not replaced while it has files)
+            if os.path.isdir(os.path.join(target, name)):
+                shutil.rmtree(os.path.join(target, name))
             os.replace(os.path.join(aside, name), os.path.join(target, name))
     finally:
         shutil.rmtree(aside, ignore_errors=True)
@@ -130,7 +146,7 @@ def offer(screen, lang):
     if lang not in cspeech.MODELS:
         tell('voice-pack-none')
         return False
-    if cspeech.installed(lang) and cspeech.piper_python():
+    if cspeech.installed(lang) and cspeech.engine_python():
         return True
     try:
         tell('voice-pack-search', 0)
@@ -146,8 +162,8 @@ def offer(screen, lang):
             return False
         if not cspeech.installed(lang):
             install(lang, pack, lambda percent: tell('voice-pack-download', 0, percent=percent))
-        # Piper is shared by every language : installed the first time only
-        if not cspeech.piper_python():
+        # The engine is shared by every language : installed the first time only
+        if not cspeech.engine_python():
             tell('voice-pack-engine', 0)
             install_engine()
     except Exception as error:    # pylint: disable=broad-except

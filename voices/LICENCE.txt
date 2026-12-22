@@ -1,4 +1,7 @@
-Voix générées avec Piper (modèles de https://huggingface.co/rhasspy/piper-voices).
+Voix Piper (modèles de https://huggingface.co/rhasspy/piper-voices), lues par Sherpa-ONNX
+(Apache 2.0, https://github.com/k2-fsa/sherpa-onnx) converties à son format
+(métadonnées ajoutées au modèle, tokens.txt).
+Dossier espeak-ng-data : https://github.com/espeak-ng/espeak-ng, GPL 3.0 ou suivante.
 
 fr : modèle fr_FR-siwis-medium
   Données : https://datashare.is.ed.ac.uk/handle/10283/2353
@@ -24,4 +27,4 @@ nl : modèle nl_BE-nathalie-medium
   Données : https://github.com/OHF-Voice/voice-datasets
   Licence : CC0
 
-Paquets de voix créés par : python tools/build_voice_pack.py <langue> --models <dossier des .onnx> --out <dossier>
+Paquets de voix créés par : python tools/build_voice_pack.py <langue> --models <dossier des .onnx> --espeak-data <dossier> --out <dossier>

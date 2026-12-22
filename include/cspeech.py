@@ -1,10 +1,11 @@
 '''
-Modern voice (Piper) : the sentences are computed in advance, saved as .wav files and played
-instead of the sounds of the game and of espeak.
+Modern voice (Piper voices run by Sherpa-ONNX) : the sentences are computed in advance, saved
+as .wav files and played instead of the sounds of the game and of espeak.
 
 One folder a language, ~/.raspydarts/voices/<lang>/ : the files of the voice pack downloaded
-(include/cvoicepack.py), its model, and what is computed on the cabinet afterwards (the names of
-the players, the sentences added by an update). The sentences known in advance :
+(include/cvoicepack.py), its model (.onnx, tokens.txt, espeak-ng-data/), and what is computed on
+the cabinet afterwards (the names of the players, the sentences added by an update).
+The sentences known in advance :
 voices/phrases/<lang>.txt.
 '''
 
@@ -28,6 +29,11 @@ MODELS = {'fr': 'fr_FR-siwis-medium.onnx', 'en': 'en_GB-jenny_dioco-medium.onnx'
 # The speaker in a model of several (sharvard : 1 is the woman)
 SPEAKERS = {'es': 1}
 
+# The engine. 1.13 : the last versions reading a text by themselves (2.0 left espeak-ng out)
+ENGINE_VERSION = '1.13.8'
+# The oldest system (glibc) its 32 bits packages run on : Raspberry Pi OS Bookworm
+GLIBC_32_BITS = (2, 34)
+
 # In the folder of a language : the text each file was made from, written as a list
 RECORD = 'phrases.txt'
 
@@ -36,18 +42,30 @@ NAME_PHRASES = ('{name} au service', 'Jeu {name}', 'Manche {name}', 'Jeu, Set et
                 'Avantage {name}', '{name} est éliminé')
 
 
+def glibc():
+    try:
+        return tuple(int(part) for part in platform.libc_ver()[1].split('.')[:2])
+    except ValueError:
+        return ()
+
+
 def supported():
     '''
-    Piper exists for 64 bits systems only (the system counts, not the kernel : the Python running
-    the game), and a Pi Zero 2 is too small for it
+    Sherpa-ONNX exists for 64 bits systems, and for 32 bits ARM ones recent enough. The system
+    counts, not the kernel : the Python running the game. A Pi Zero is too small for it
     '''
-    return (sys.maxsize > 2 ** 32 and platform.machine().lower() in ('aarch64', 'arm64', 'x86_64', 'amd64')
-            and 'Zero' not in cplatform.model())
+    machine = platform.machine().lower()
+    if 'Zero' in cplatform.model():
+        return False
+    if sys.maxsize > 2 ** 32:
+        return machine in ('aarch64', 'arm64', 'x86_64', 'amd64')
+    # (a 32 bits system may run a 64 bits kernel : « aarch64 »)
+    return machine in ('armv7l', 'armv8l', 'aarch64') and glibc() >= GLIBC_32_BITS
 
 
 def spoken(text):
     '''
-    The text given to Piper : the files stay named after the text of the game
+    The text given to the engine : the files stay named after the text of the game
     '''
     # (written this way for the pronunciation of espeak)
     text = re.sub(r'\bFeaute\b', 'Faute', text)
@@ -81,19 +99,20 @@ def installed(lang):
     '''
     The pack of this language is there (put in place in one piece, its model last)
     '''
-    return lang in MODELS and os.path.isfile(model_path(lang))
+    return (lang in MODELS and os.path.isfile(model_path(lang))
+            and os.path.isfile(os.path.join(pack_folder(lang), 'tokens.txt')))
 
 
-def piper_folder():
+def engine_folder():
     '''
-    Where Piper is installed (venv/ : piper-tts and soundfile)
+    Where Sherpa-ONNX is installed (venv/)
     '''
-    return os.environ.get('RASPYDARTS_PIPER') or os.path.join(user_folder(), 'piper')
+    return os.environ.get('RASPYDARTS_SHERPA') or os.path.join(user_folder(), 'sherpa')
 
 
-def piper_python():
-    for path in (os.path.join(piper_folder(), 'venv', 'bin', 'python'),
-                 os.path.join(piper_folder(), 'venv', 'Scripts', 'python.exe')):
+def engine_python():
+    for path in (os.path.join(engine_folder(), 'venv', 'bin', 'python'),
+                 os.path.join(engine_folder(), 'venv', 'Scripts', 'python.exe')):
         if os.path.isfile(path):
             return path
     return None
@@ -207,7 +226,7 @@ class Generator:
         [(text said, file)]. The files already there are left as they are, unless again (their
         text corrected : the old one is heard until the new one replaces it)
         '''
-        if not installed(lang) or not piper_python():
+        if not installed(lang) or not engine_python():
             return
         items = []
         for text, name in sentences:
@@ -228,9 +247,9 @@ class Generator:
         nice = ['nice', '-n', '15'] if shutil.which('nice') else []
         while True:
             lang, items = self.waiting.get()
-            job = json.dumps({'model': model_path(lang), 'speaker': SPEAKERS.get(lang), 'items': items})
+            job = json.dumps({'model': model_path(lang), 'speaker': SPEAKERS.get(lang, 0), 'items': items})
             try:
-                subprocess.run(nice + [piper_python(), script], input=job.encode('utf-8'),
+                subprocess.run(nice + [engine_python(), script], input=job.encode('utf-8'),
                                check=True, capture_output=True, timeout=1800)
                 made = record(lang)
                 made.update((os.path.basename(path), text) for text, path in items)
