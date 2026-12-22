@@ -3971,7 +3971,7 @@ msgid "light_strip"
 msgstr "Leds verlichten in kleur van de speler"
 
 msgid "nextplayer_sound_duration"
-msgstr "Max. duur: volgende speler en set"
+msgstr "Max. duur: muziek tussen de spelers"
 
 msgid "waitevent_time"
 msgstr "Wachttijd voor het activeren van 'Wachten' gebeurtenis"
@@ -13443,13 +13443,7 @@ msgid "hostname-invalid"
 msgstr "Deze naam kan niet: letters zonder accent, cijfers en streepjes, hoogstens 63 tekens."
 
 msgid "hostname-confirm"
-msgstr "De kast gaat ‘{name}’ heten en zijn adres wordt {name}.local. Draait Raspy2DMD op een ander apparaat, pas dan ook daar het adres van de kast aan in de instellingen."
-
-msgid "hostname-yes"
-msgstr "Naam wijzigen"
-
-msgid "hostname-again"
-msgstr "Naam opnieuw typen"
+msgstr "De kast hernoemen naar ‘{name}’? Zijn adres wordt {name}.local. Draait Raspy2DMD op een ander apparaat, pas dan ook daar het adres van de kast aan in de instellingen."
 
 msgid "hostname-done"
 msgstr "De kast heet nu ‘{name}’"
@@ -13462,3 +13456,30 @@ msgstr "Annuleren"
 
 msgid "wifi-cancelling"
 msgstr "Annuleren: terug naar het vorige netwerk"
+
+msgid "sounds_videos"
+msgstr "Geluid: video's tijdens het spel"
+
+msgid "slider-listen"
+msgstr "Luisteren"
+
+msgid "system_volume"
+msgstr "Volume van de Raspberry Pi"
+
+msgid "sounds_fine"
+msgstr "Fijnafstelling van de geluiden"
+
+msgid "system_volume_pc"
+msgstr "Systeemvolume"
+
+msgid "smooth_edges"
+msgstr "Gladde randen (bij de volgende start)"
+
+msgid "smooth-edges-auto"
+msgstr "Automatisch"
+
+msgid "smooth-edges-yes"
+msgstr "Ja"
+
+msgid "smooth-edges-no"
+msgstr "Nee"

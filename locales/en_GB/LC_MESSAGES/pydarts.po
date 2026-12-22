@@ -3899,7 +3899,7 @@ msgid "light_strip"
 msgstr "Light up LEDs in player color"
 
 msgid "nextplayer_sound_duration"
-msgstr "Max length: next player and set"
+msgstr "Max length: music between players"
 
 msgid "waitevent_time"
 msgstr "Delay before triggering 'Waiting' event"
@@ -13435,13 +13435,7 @@ msgid "hostname-invalid"
 msgstr "This name cannot be used: letters without accents, digits and dashes, 63 characters at most."
 
 msgid "hostname-confirm"
-msgstr "The machine will be called “{name}” and its address will become {name}.local. If Raspy2DMD runs on another machine, change the address of this machine in its settings too."
-
-msgid "hostname-yes"
-msgstr "Change the name"
-
-msgid "hostname-again"
-msgstr "Type the name again"
+msgstr "Rename the machine “{name}”? Its address will become {name}.local. If Raspy2DMD runs on another machine, change the address of this machine in its settings too."
 
 msgid "hostname-done"
 msgstr "The machine is now called “{name}”"
@@ -13454,3 +13448,30 @@ msgstr "Cancel"
 
 msgid "wifi-cancelling"
 msgstr "Cancelling: back to the previous network"
+
+msgid "sounds_videos"
+msgstr "Sound: videos during the game"
+
+msgid "slider-listen"
+msgstr "Listen"
+
+msgid "system_volume"
+msgstr "Raspberry Pi volume"
+
+msgid "sounds_fine"
+msgstr "Fine sound settings"
+
+msgid "system_volume_pc"
+msgstr "System volume"
+
+msgid "smooth_edges"
+msgstr "Smooth edges (next start)"
+
+msgid "smooth-edges-auto"
+msgstr "Automatic"
+
+msgid "smooth-edges-yes"
+msgstr "Yes"
+
+msgid "smooth-edges-no"
+msgstr "No"

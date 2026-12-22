@@ -3900,7 +3900,7 @@ msgid "light_strip"
 msgstr "Iluminar LEDs con el color del jugador"
 
 msgid "nextplayer_sound_duration"
-msgstr "Duración máx.: siguiente jugador y set"
+msgstr "Duración máx.: música entre jugadores"
 
 msgid "waitevent_time"
 msgstr "Retraso antes de activar evento 'Esperando'"
@@ -13439,13 +13439,7 @@ msgid "hostname-invalid"
 msgstr "Este nombre no sirve: letras sin tilde, cifras y guiones, 63 caracteres como máximo."
 
 msgid "hostname-confirm"
-msgstr "La máquina se llamará «{name}» y su dirección será {name}.local. Si Raspy2DMD está en otra máquina, cambie también la dirección de esta máquina en sus ajustes."
-
-msgid "hostname-yes"
-msgstr "Cambiar el nombre"
-
-msgid "hostname-again"
-msgstr "Volver a escribir el nombre"
+msgstr "¿Cambiar el nombre de la máquina a «{name}»? Su dirección será {name}.local. Si Raspy2DMD está en otra máquina, cambie también la dirección de esta máquina en sus ajustes."
 
 msgid "hostname-done"
 msgstr "La máquina se llama ahora «{name}»"
@@ -13458,3 +13452,30 @@ msgstr "Cancelar"
 
 msgid "wifi-cancelling"
 msgstr "Cancelando: vuelta a la red anterior"
+
+msgid "sounds_videos"
+msgstr "Sonido: vídeos durante la partida"
+
+msgid "slider-listen"
+msgstr "Escuchar"
+
+msgid "system_volume"
+msgstr "Volumen de la Raspberry Pi"
+
+msgid "sounds_fine"
+msgstr "Ajuste fino de los sonidos"
+
+msgid "system_volume_pc"
+msgstr "Volumen del sistema"
+
+msgid "smooth_edges"
+msgstr "Bordes suaves (en el próximo inicio)"
+
+msgid "smooth-edges-auto"
+msgstr "Automático"
+
+msgid "smooth-edges-yes"
+msgstr "Sí"
+
+msgid "smooth-edges-no"
+msgstr "No"

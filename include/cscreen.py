@@ -42,10 +42,12 @@ from include.ColorSets import *
 
 from include import cpaths
 from include import cband
+from include import cshapes
 from include import ccamera
 from include import ccoins
 from include import cmenus
 from include import csounds
+from include import caudio
 from include import cfonts
 from include import cmessageanim
 from include import cmenustyle
@@ -285,6 +287,8 @@ class Screen(pygame.Surface):
 
         # Create resolution prameters
         self.fullscreen = self.config.get_value('SectionGlobals', 'fullscreen')
+        # Smooth edges of the shapes or not (the setting Bords lisses, include/cshapes.py)
+        cshapes.configure(self.config.get_value('SectionGlobals', 'smooth_edges', False))
 
         # create_screen Init or toggle screen
         self.create_screen()
@@ -2979,7 +2983,7 @@ class Screen(pygame.Surface):
             for place, (name, index) in enumerate(medias.items()):
                 round_one = pygame.Rect(button.right + int(button.height * (0.4 + 1.25 * place)), button.y, button.height, button.height)
                 if selected == index:
-                    pygame.draw.circle(self.screen, self.colorset['menu-selected'], round_one.center, int(button.height * 0.58))
+                    cshapes.circle(self.screen, self.colorset['menu-selected'], round_one.center, int(button.height * 0.58))
                 cmedias.draw_button(self.screen, round_one, name, self.medias.wanted(name), self.file_class)
                 click_zones[name] = round_one
 
@@ -3750,6 +3754,13 @@ class Screen(pygame.Surface):
 
     def rect(self, surface, color, rect, border_size=0, top_left=None, top_right=None, bottom_left=None, bottom_right=None):
         if PYGAME2:
+            radii = (top_left or 0, top_right or 0, bottom_left or 0, bottom_right or 0)
+            if cshapes.active() and max(radii) >= 3 and surface.get_flags() & pygame.SRCALPHA and tuple(rect) == (0, 0) + surface.get_size():
+                # A new surface with transparency, drawn all over : the corners smooth, not a staircase
+                # (include/cmenustyle.py : the same as the menus of the styles)
+                surface.blit(cmenustyle.smooth_box(surface.get_size(), color, radii, border_size), (0, 0),
+                             special_flags=pygame.BLEND_RGBA_MAX)
+                return
             pygame.draw.rect(surface
                 , color
                 , rect
@@ -3881,9 +3892,11 @@ class Screen(pygame.Surface):
 
         return (255 - int(color[0]), 255 - color[1], 255 - color[2])
 
-    def slider(self, title, value, minimum, maximum, step=1, diviser=1, bar_color=None, dot_color=None, text_color=None, zero_text=None):
+    def slider(self, title, value, minimum, maximum, step=1, diviser=1, bar_color=None, dot_color=None, text_color=None, zero_text=None,
+               listen=None):
         '''
-        Display a slider ; zero_text : written in place of the value 0 (what 0 means)
+        Display a slider ; zero_text : written in place of the value 0 (what 0 means) ; listen(value) : what the
+        value gives heard (a volume) as soon as it changes, and again by an Écouter button between Retour and Valider
         '''
         if bar_color is None:
             bar_color = self.colorset['menu-buttons']
@@ -3925,8 +3938,8 @@ class Screen(pygame.Surface):
         self.blit_text2(title, title_rect, color=self.colorset['menu-text-black'])
 
         pygame.draw.rect(self.screen, bar_color, bar)
-        pygame.draw.circle(self.screen, bar_color , (bar.x, bar.y + int(bar.height / 2)), int(bar.height / 2))
-        pygame.draw.circle(self.screen, bar_color, (bar.x + bar.width, bar.y + int(bar.height / 2)), int(bar.height / 2))
+        cshapes.circle(self.screen, bar_color , (bar.x, bar.y + int(bar.height / 2)), int(bar.height / 2))
+        cshapes.circle(self.screen, bar_color, (bar.x + bar.width, bar.y + int(bar.height / 2)), int(bar.height / 2))
 
         if (minimum / diviser) % 1:
             self.blit_text(f'{(minimum / diviser):.1f}', bar.x, bar.y - self.res_y_8, self.res_y_8, self.res_y_8, text_color, align='Left')
@@ -3937,6 +3950,14 @@ class Screen(pygame.Surface):
         buttons_y = footer_rect.y + border_size + int((footer_rect.height - 2 * border_size - button_h) / 2)
         buttons = {'back': pygame.Rect(pos_x + border_size + margin, buttons_y, button_w, button_h),
                    'ok': pygame.Rect(pos_x + width - border_size - margin - button_w, buttons_y, button_w, button_h)}
+        if listen is not None:
+            # (three buttons : narrower, Écouter in the middle)
+            narrow = int((width - 2 * border_size - 4 * margin) / 3)
+            buttons = {'back': pygame.Rect(pos_x + border_size + margin, buttons_y, narrow, button_h),
+                       'listen': pygame.Rect(pos_x + border_size + 2 * margin + narrow, buttons_y, narrow, button_h),
+                       'ok': pygame.Rect(pos_x + border_size + 3 * margin + 2 * narrow, buttons_y, narrow, button_h)}
+        labels = {'back': 'back', 'listen': 'slider-listen', 'ok': 'validate'}
+        order = list(buttons)
         # The value, between the minimum and the maximum
         value_zone = pygame.Rect(bar.x + self.res_y_8, bar.top - self.res_y_8, bar.width - 2 * self.res_y_8, self.res_y_8)
 
@@ -3960,7 +3981,7 @@ class Screen(pygame.Surface):
             dot_x = bar.x + int(bar.width / 100 * value_offset)
             dot_y = bar.y + int(bar.height / 2)
 
-            pygame.draw.circle(self.screen, dot_color, (dot_x, dot_y), margin)
+            cshapes.circle(self.screen, dot_color, (dot_x, dot_y), margin)
 
             shown = zero_text if zero_text and value == 0 else f"{(value / diviser):.1f}".replace('.0', '')
             self.blit_text2(shown, value_zone, color=text_color)
@@ -3969,9 +3990,16 @@ class Screen(pygame.Surface):
                 self.new_blit_rect2(button, self.colorset['menu-selected'] if chosen else self.colorset['menu-buttons'],
                                     border_color=self.colorset['menu-border'], border_size=max(2, int(border_size / 3)),
                                     corners='All', border_radius=self.get_radius(int(button.height / 2)), alpha=255)
-                self.blit_text2(self.lang.translate('back' if name == 'back' else 'validate'), button,
+                self.blit_text2(self.lang.translate(labels[name]), button,
                                 self.colorset['menu-text-white'] if chosen else self.colorset['menu-text-black'])
             self.update_screen((rect))
+
+        def heard():
+            if listen is not None:
+                try:
+                    listen(int(value) if float(value).is_integer() else value)
+                except Exception as error:    # pylint: disable=broad-except
+                    self.logs.debug(f"Slider : value not heard ({error})")
 
         focus = 'slider'
         while True:
@@ -4001,6 +4029,8 @@ class Screen(pygame.Surface):
                             draw()
                         lifted = lifted or event.type in (pygame.FINGERUP, pygame.MOUSEBUTTONUP)
                     time.sleep(0.01)
+                # (heard once the finger is lifted, not at each step of the slide)
+                heard()
                 continue
 
             clicked = self.is_clicked(buttons, key_pressed)
@@ -4014,13 +4044,22 @@ class Screen(pygame.Surface):
             elif key_pressed in UP_KEYS:
                 focus = 'ok'
             elif key_pressed in LEFT_KEYS + RIGHT_KEYS and focus != 'slider':
-                focus = 'back' if focus == 'ok' else 'ok'
+                move = -1 if key_pressed in LEFT_KEYS else 1
+                focus = order[(order.index(focus) + move) % len(order)]
             elif key_pressed in ENTER_KEYS and focus == 'back':
                 return 'escape'
+            elif key_pressed in ENTER_KEYS and focus == 'listen':
+                heard()
             elif key_pressed in LEFT_KEYS:
+                before = value
                 value = max(minimum, int(value - step))
+                if value != before:
+                    heard()
             elif key_pressed in RIGHT_KEYS:
+                before = value
                 value = min(maximum, int(value + step))
+                if value != before:
+                    heard()
             elif key_pressed in ENTER_KEYS:
                 # A whole number written as such : validated without being moved, the value read
                 # (float) was written 1800.0, which int() refuses when the game reads it again
@@ -6394,10 +6433,10 @@ class Screen(pygame.Surface):
         width = max(2, int(rect.h / 12))
         almond = pygame.Rect(0, 0, int(rect.w * 0.72), int(rect.h * 0.56))
         almond.center = rect.center
-        pygame.draw.ellipse(self.screen, color, almond, width)
-        pygame.draw.circle(self.screen, color, rect.center, max(2, int(almond.h * 0.3)))
+        cshapes.ellipse(self.screen, color, almond, width)
+        cshapes.circle(self.screen, color, rect.center, max(2, int(almond.h * 0.3)))
         if not reveal:
-            pygame.draw.line(self.screen, color, (almond.x, almond.bottom + width), (almond.right, almond.y - width), width + 1)
+            cshapes.line(self.screen, color, (almond.x, almond.bottom + width), (almond.right, almond.y - width), width + 1)
 
     def knob_wheel(self, v_type):
         '''
@@ -7946,13 +7985,21 @@ class Screen(pygame.Surface):
         initial = getattr(self, 'setup_last', None)
         while True:
             tab = getattr(self, 'setup_tab', 0)
-            button = self.run_menu('settings', cmenus.settings_tab(buttons, tab, menus.data.get('resolution')), menus.buttons('settings'),
+            page = cmenus.settings_tab(buttons, tab, menus.data.get('resolution'))
+            button = self.run_menu('settings', page, menus.buttons('settings'),
                                    initial=initial or cmenus.SETTINGS_TABS[tab][0])
             if button.get('action') != 'tab':
                 # (Retour is not kept : the page opens again on the button last used)
                 if button.get('action') != 'back':
                     self.setup_last = menus.button_id(button)
                 return menus.result(button)
+            if button['tab'] == tab:
+                # The tab shown validated (Entrée, the button of a knob, a button of the borne) : into
+                # its buttons, on the first (as Paramétrage du jeu ; a knob went round the tabs only)
+                tiles = [tile for tile in page if tile.get('action') != 'tab' and not tile.get('footer')
+                         and tile.get('id') not in cmenus.SETTINGS_ALWAYS]
+                initial = menus.button_id(tiles[0]) if tiles else button['id']
+                continue
             self.setup_tab, initial = button['tab'], button['id']
 
     def miscellaneous(self, update):
@@ -8677,17 +8724,23 @@ class Screen(pygame.Surface):
     CUSTOMIZATION_TABS = (
         ('tab-play', ('keeporder', 'players_turn_order', 'releasedartstime', 'waitevent_time', 'competition_mode',
                       'onscreenbuttons')),
-        ('tab-sound', ('soundvolume', 'intro_volume', 'sounds_start', 'sounds_start_video', 'sounds_next', 'nextplayer_sound_duration',
-                       'sounds_player', 'sounds_player_name', 'sounds_hit', 'sounds_miss', 'sounds_event', 'sounds_trophy',
-                       'sounds_speech',
-                       'sounds_victory', 'sounds_victory_music', 'sounds_menu', 'modern_voice', 'sound_output')),
+        ('tab-sound', ('system_volume', 'soundvolume', 'sound_output', 'nextplayer_sound_duration', 'modern_voice', 'sounds_fine')),
         ('tab-display', ('fullscreen', 'screen_rotation', 'screen_mode', 'videos', 'game_intro_video',
                          'print_dartstroke', 'blinktime',
-                         'message_animation', 'message_background', 'activity_corner')),
+                         'message_animation', 'message_background', 'activity_corner', 'smooth_edges')),
         ('tab-lights', ('light_target', 'light_strip', 'idle_light', 'idle_strip_color', 'idle_target_color')),
         ('tab-start', ('fast_games_mode', 'only_favorites_games_mode', 'direct_play', 'direct_play_game')),
         ('tab-system', ('locale', 'check_for_updates', 'update_ready', 'send_stats', 'stats_days_kept', 'debuglevel')),
     )
+
+    # Son > Réglage fin des sons : the share of each family of sounds in the volume of the game,
+    # unfolded under its line when it is validated (folded : the tab Son shows the volume of the
+    # Raspberry, of the game, the output)
+    SOUND_FINE = ('intro_volume', 'sounds_start', 'sounds_start_video', 'sounds_videos', 'sounds_next',
+                  'sounds_player', 'sounds_player_name', 'sounds_hit', 'sounds_miss', 'sounds_event', 'sounds_trophy',
+                  'sounds_speech', 'sounds_victory', 'sounds_victory_music', 'sounds_menu')
+    # Lines of the screen which are not settings of the game (not saved in its file)
+    NOT_SAVED = ('screen_mode', 'system_volume', 'sounds_fine')
 
     # The sound heard when the volume of a family is chosen
     SOUND_SAMPLES = {'start': 'Bingo_intro', 'start_video': 'Bingo_intro', 'next': 'next_player', 'player': 'beep1', 'hit': 'T20', 'miss': 'miss', 'event': 'DiceRoll',
@@ -8700,6 +8753,26 @@ class Screen(pygame.Surface):
         '''
         if pygame.mixer.get_init():
             pygame.mixer.stop()
+        if family == 'general':
+            # The volume of the game : a dart heard at it, as its family is set
+            kept = self.sound_volume
+            self.sound_volume = int(volume)
+            try:
+                self.play_sound('T20', family='hit', duration=3000)
+            finally:
+                self.sound_volume = kept
+            return
+        if family == 'videos':
+            # The videos of the game : one of them played at this volume (the player takes it when started)
+            player = getattr(self, 'video_player', None)
+            if player is not None:
+                kept = player.share
+                player.set_volume(int(self.sound_volume), int(volume) / 100)
+                try:
+                    if player.play_event('DB') is not None:
+                        return
+                finally:
+                    player.set_volume(int(self.sound_volume), kept)
         self.sound_preview = (family, volume)
         try:
             if family in self.SOUND_SAMPLES:
@@ -8715,13 +8788,95 @@ class Screen(pygame.Surface):
 
     def customization_tabs(self, rows):
         '''
-        The settings shown, tab by tab (rows : [name, value, ...])
+        The settings shown, tab by tab (rows : [name, value, ...]), and the ones of Réglage fin des sons
         '''
         by_name = {row[0]: row for row in rows}
         tabs = [[by_name.pop(name) for name in names if name in by_name]
                 for _, names in self.CUSTOMIZATION_TABS]
+        fine = [by_name.pop(name) for name in self.SOUND_FINE if name in by_name]
         tabs[-1] += by_name.values()
-        return tabs
+        return tabs, fine
+
+    def fold_layout(self, top, count, opened):
+        '''
+        A bar across the screen under the lines (top : their bottom) and, open, the frame it heads with
+        its count lines in two columns, above Retour and Sauvegarder : {'bar', 'panel', 'rows'} (Rect)
+        '''
+        gap = int(self.res_y_16 / 4)
+        bar = pygame.Rect(self.res_x_16, top + gap, 14 * self.res_x_16, int(self.res_y_15 * 0.8))
+        if not opened:
+            return {'bar': bar, 'panel': bar, 'rows': []}
+        bottom = self.res_y - 2 * self.res_y_16 - gap
+        panel = pygame.Rect(bar.x, bar.y, bar.width, max(bar.height, bottom - bar.y))
+        pad = int(self.res_x_16 / 4)
+        per_column = max(1, (count + 1) // 2)
+        rows_top = bar.bottom + pad
+        row_h = min(self.res_y_15, max(1, (panel.bottom - pad - rows_top) // per_column))
+        line_h = row_h - max(2, int(row_h / 10))
+        col_gap = int(self.res_x_16 / 2)
+        col_w = int((panel.width - 2 * pad - col_gap) / 2)
+        rows = [pygame.Rect(panel.x + pad + (number // per_column) * (col_w + col_gap),
+                            rows_top + (number % per_column) * row_h, col_w, line_h) for number in range(count)]
+        return {'bar': bar, 'panel': panel, 'rows': rows}
+
+    def fold_bar(self, layout, selected, opened, text):
+        '''
+        The bar of fold_layout (a triangle : down closed, up open), and the frame under it when open ;
+        its zone
+        '''
+        bar, panel = layout['bar'], layout['panel']
+        radius = self.get_radius(int(bar.height / 2))
+        border = max(2, int(self.colorset['border-size']))
+        if opened:
+            self.new_blit_rect2(panel, self.colorset['menu-buttons'], border_color=self.colorset['menu-border'],
+                                border_size=border, corners='All', border_radius=radius, alpha=220)
+        self.new_blit_rect2(bar, self.colorset['menu-selected'] if selected else self.colorset['menu-shortcut'],
+                            border_color=self.colorset['menu-border'] if selected or opened else None,
+                            border_size=border if selected or opened else 0,
+                            corners='Top' if opened else 'All', border_radius=radius, alpha=255)
+        color = self.colorset['menu-text-white'] if selected else self.colorset['menu-text-black']
+        size = int(bar.height * 0.22)
+        center_x, center_y = bar.x + int(bar.height * 0.7), bar.centery
+        if opened:
+            points = [(center_x - size, center_y + size // 2), (center_x + size, center_y + size // 2), (center_x, center_y - size)]
+        else:
+            points = [(center_x - size, center_y - size // 2), (center_x + size, center_y - size // 2), (center_x, center_y + size)]
+        pygame.draw.polygon(self.screen, color, points)
+        self.blit_text2(self.lang.translate(text), bar, color=color)
+        return (bar.x, bar.y, bar.width, bar.height)
+
+    def fold_item(self, rect, selected, item):
+        '''
+        A line in the frame of fold_bar, drawn as the lines of menu_item (item : shortcut, text, type,
+        value) ; its zone
+        '''
+        if selected:
+            shortcut_bg = value_bg = text_bg = self.colorset['menu-selected']
+            value_color = self.colorset['menu-text-white']
+            border_color = self.colorset['menu-border']
+            border_size = int(self.colorset['border-size'])
+            padding = int(self.colorset['padding'])
+        else:
+            shortcut_bg = value_bg = self.colorset['menu-shortcut']
+            text_bg = self.menu_color(self.colorset['menu-buttons'])
+            value_color = self.colorset['menu-text-black']
+            border_color = None
+            border_size = padding = 0
+        if item[2] in (BTN_VALUE, BTN_DROPDOWN):
+            shortcut_bg = self.colorset['menu-alternate']
+        text_color = self.colorset['menu-text-black']
+        self.svt_item((shortcut_bg, item[0], text_color), (value_bg, item[3], value_color), (text_bg, item[1], text_color),
+                      rect, padding, border_size, border_color, ratio=0.3)
+        return (rect.x, rect.y, rect.width, rect.height)
+
+    def preview_system_volume(self, sink, percent):
+        '''
+        The volume of the Raspberry set at once, and a dart heard at it (with the volumes of the game)
+        '''
+        caudio.set_percent(sink, percent, self.logs)
+        if pygame.mixer.get_init():
+            pygame.mixer.stop()
+        self.play_sound('T20', family='hit', duration=3000)
 
     @cbganim.moving
     def customization_menu(self, customization, colors_available):
@@ -8852,6 +9007,11 @@ class Screen(pygame.Surface):
                 option_type = 'dropdown'
                 option_values = cdirectplay.choices(self.lang.translate, self.favorites())
                 customization[option] = customization[option] or ''
+            elif option == 'smooth_edges':
+                # Bords lisses (include/cshapes.py) : read at the start
+                option_type = 'dropdown'
+                option_values = [(value, f'smooth-edges-{value}') for value in ('auto', 'yes', 'no')]
+                customization[option] = customization[option] if customization[option] in ('auto', 'yes', 'no') else 'auto'
             elif option == 'message_background':
                 # Fond des messages : a strip, nothing, the letters outlined
                 option_type = 'dropdown'
@@ -8922,6 +9082,14 @@ class Screen(pygame.Surface):
             self.screen_mode_current = current
             shown.append(['screen_mode', current, 'dropdown', 0, values, 1, False])
 
+        # Son : the volume of the Raspberry (its output in PipeWire, set at once ; not a setting of
+        # the game), and the line to Réglage fin des sons
+        system_sink = caudio.current_sink()
+        system_before = caudio.sink_percent(system_sink) if system_sink else None
+        if system_before is not None:
+            shown.append(['system_volume', str(min(100, system_before)), 'slider', 100, 5, 0, 1])
+        shown.append(['sounds_fine', '+', 'fold', 0, [], 0, False])
+
         # Volume of the intro never set : the one of the game is shown, and followed until it is set
         entries = {entry[0]: entry for entry in shown}
         intro_follows = 'intro_volume' in entries and str(entries['intro_volume'][1]) == ''
@@ -8934,11 +9102,24 @@ class Screen(pygame.Surface):
             if entry is not None and str(entry[1]) == '':
                 entry[1] = str(csounds.volume(self.config, family))
 
-        tabs = self.customization_tabs(shown)
+        tabs, fine_rows = self.customization_tabs(shown)
         # Their zones : F-5 ... F0 (the elements of the tab shown : F1 ...)
         tab_ids = tuple(range(1 - len(tabs), 1))
         tab = tab_ids[0]
         selected_customization = tabs[0]
+        # Réglage fin des sons : its lines unfolded under it, in the tab Son
+        sound_tab = [label for label, _ in self.CUSTOMIZATION_TABS].index('tab-sound')
+        sound_main = list(tabs[sound_tab])
+        # The volume of the system : of the Raspberry, or of the computer (PC Linux)
+        from include import cplatform    # pylint: disable=import-outside-toplevel
+        labels = {} if cplatform.is_raspberry() else {'system_volume': 'system_volume_pc'}
+
+        def leave():
+            # Not saved : the volume of the Raspberry as it was
+            if system_before is not None and system_sink:
+                now = next((row[1] for row in tabs[sound_tab] if row[0] == 'system_volume'), None)
+                if now is not None and int(float(now)) != min(100, system_before):
+                    caudio.set_percent(system_sink, system_before, self.logs)
 
         old_selection = None
         while True:
@@ -8957,7 +9138,12 @@ class Screen(pygame.Surface):
             self.display_page_tabs([label for label, _ in self.CUSTOMIZATION_TABS], tab_ids, selected, tab, click_zones, shortcuts)
 
             index = 0
-            rows = (nb_elements + 1) // 2
+            # Son : the lines above Réglage fin des sons in two columns, then its bar across the
+            # screen, open : a frame with its lines in two columns (see fold_layout)
+            fold_at = next((number for number, row in enumerate(selected_customization, 1) if row[2] == 'fold'), None)
+            main_count = fold_at - 1 if fold_at else nb_elements
+            fold_layout = None
+            rows = (main_count + 1) // 2
             for option in selected_customization:
                 index += 1
                 # Two columns : the first half on the left, the other on the right ; down goes
@@ -8996,14 +9182,23 @@ class Screen(pygame.Surface):
                     if option[0] in ('pnj_time', 'blinktime', 'releasedartstime', 'waitevent_time',
                                      'nextplayer_sound_duration') and not isinstance(value, str):
                         value = f'{value} s'
-                    click_zones[f'F{index}'] = self.menu_item((index, nb_elements, selected), (f'F{index}', option[0], Cbtn, value), align='Full', tabs=True, column=column)
+                item = (f'F{index}', labels.get(option[0], option[0]), Cbtn, value)
+                if fold_at and index >= fold_at:
+                    if fold_layout is None:
+                        top = max(zone[1] + zone[3] for name, zone in click_zones.items()
+                                  if name.lstrip('F').isdigit() and int(name[1:]) >= 1)
+                        fold_layout = self.fold_layout(top, nb_elements - fold_at, option[1] == '-')
+                    if index == fold_at:
+                        click_zones[f'F{index}'] = self.fold_bar(fold_layout, index == selected, option[1] == '-', 'sounds_fine')
+                    else:
+                        click_zones[f'F{index}'] = self.fold_item(fold_layout['rows'][index - fold_at - 1], index == selected, item)
                 else:
-                    click_zones[f'F{index}'] = self.menu_item((index, nb_elements, selected), (f'F{index}', option[0], Cbtn, value), align='Full', tabs=True, column=column)
+                    click_zones[f'F{index}'] = self.menu_item((index, main_count, selected), item, align='Full', tabs=True, column=column)
 
                 shortcuts.append(f'F{index}')
                 cursor.append(click_zones[f'F{index}'])
 
-            if selected <= nb_elements:
+            if 1 <= selected <= nb_elements:
                 if selected_customization[selected - 1][2] == 'numeric':
                     allowed = ['arrows', 'fx', 'num', 'math']
                 elif selected_customization[selected - 1][2] == 'Alpha':
@@ -9057,15 +9252,19 @@ class Screen(pygame.Surface):
                 selected = self.navigate(selected, key, nb_elements, 2, 2, zero=tab_ids[0], tab=tab)
 
             if key in ESCAPE_KEYS or (key in ENTER_KEYS and selected == nb_elements + 1):
+                leave()
                 return 'escape'
 
             if key in SAVE_KEYS or (key in ENTER_KEYS and selected == nb_elements + 2):
                 customization = {}
-                for option in [row for rows in tabs for row in rows]:
+                for option in [row for rows in tabs for row in rows if row not in fine_rows] + fine_rows:
                     if option[0] == 'screen_mode':
                         # Not a setting of the game : applied to the system after the save
                         if option[1] != getattr(self, 'screen_mode_current', None):
                             self.screen_mode_wanted = option[1]
+                        continue
+                    if option[0] in self.NOT_SAVED:
+                        # (the volume of the Raspberry : already set)
                         continue
                     customization[option[0]] = option[1]
                 for option in avoid:
@@ -9078,18 +9277,30 @@ class Screen(pygame.Surface):
             if key in shortcuts:
                 selected = int(key.replace('F', ''))
                 key = 'enter'
-            elif isinstance(key, str) and len(key) == 1 and selected <= nb_elements and selected_customization[selected - 1][2] == 'Alpha':
+            elif isinstance(key, str) and len(key) == 1 and 1 <= selected <= nb_elements and selected_customization[selected - 1][2] == 'Alpha':
                 key = 'enter'
 
             if selected <= 0:
-                # A tab : its settings
+                # A tab : its settings ; validated (Entrée, the button of a knob, a button of the borne) :
+                # into them, on the first (a knob or the buttons went round the tabs only)
                 tab = selected
                 selected_customization = tabs[tab_ids.index(tab)]
+                if key in ENTER_KEYS + ['space'] and selected_customization:
+                    selected = 1
                 refresh = True
                 continue
 
             if key in ENTER_KEYS:
-                if selected_customization[selected - 1][2] == 'check':
+                if selected_customization[selected - 1][2] == 'fold':
+                    # Réglage fin des sons : its lines unfolded under it (+), or folded again (-)
+                    row = selected_customization[selected - 1]
+                    unfold = row[1] == '+'
+                    row[1] = '-' if unfold else '+'
+                    tabs[sound_tab] = sound_main + (fine_rows if unfold else [])
+                    selected_customization = tabs[sound_tab]
+                    selection = None
+                    refresh = True
+                elif selected_customization[selected - 1][2] == 'check':
                     if selected_customization[selected - 1][1]:
                         selected_customization[selected - 1][1] = False
                     else:
@@ -9106,9 +9317,16 @@ class Screen(pygame.Surface):
                     zero_text = self.lang.translate('release-zero-button') if title == 'releasedartstime' else None
                     if title.startswith('sounds_'):
                         zero_text = self.lang.translate('sound-off')
-                    tmp = self.slider(title, act_value, min_value, max_value, step=step, diviser=diviser, zero_text=zero_text)
-                    if title.startswith('sounds_') and tmp != 'escape':
-                        self.preview_sound(title[len('sounds_'):], int(float(tmp)))
+                    # A volume : heard as soon as it is changed (and by Écouter), not after Valider
+                    family = title[len('sounds_'):] if title.startswith('sounds_') else 'general' if title == 'soundvolume' else None
+                    listen = (lambda value, family=family: self.preview_sound(family, int(float(value)))) if family else None
+                    if title == 'system_volume':
+                        listen = lambda value: self.preview_system_volume(system_sink, int(float(value)))
+                    tmp = self.slider(labels.get(title, title), act_value, min_value, max_value, step=step, diviser=diviser, zero_text=zero_text,
+                                      listen=listen)
+                    if tmp == 'escape' and title == 'system_volume':
+                        # (heard while chosen : set back)
+                        caudio.set_percent(system_sink, int(act_value), self.logs)
                     if tmp != 'escape':
                         selected_customization[selected - 1][1] = str(tmp)
                         if title == 'intro_volume':
@@ -10785,7 +11003,7 @@ class Screen(pygame.Surface):
                     for shown_arrow, tip_x, base_x in ((page > 0, area.x - side, area.x),
                                                        (page < pages - 1, area.right + side, area.right)):
                         if shown_arrow:
-                            pygame.draw.polygon(self.screen, self.colorset['menu-text-white'],
+                            cshapes.polygon(self.screen, self.colorset['menu-text-white'],
                                                 [(tip_x, middle), (base_x, middle - side // 2), (base_x, middle + side // 2)])
                 self.update_screen()
                 self.main_menu_drawn(name)
@@ -10795,9 +11013,10 @@ class Screen(pygame.Surface):
                 if self.intro:
                     # The intro video still plays (the menu is ready first) : the other looks
                     # of the buttons drawn now, unseen (the first move took up to 240 ms)
+                    # (the buttons of the list : those of the bottom, after them, are not composed)
                     for index in rects:
                         for look in ('selected', 'normal'):
-                            if not listed[index - 1].get('unavailable') and index not in widgets:
+                            if index <= nb_listed and not listed[index - 1].get('unavailable') and index not in widgets:
                                 composed(index, look)
                 else:
                     # Else while it waits, one at a time (the first move to a button took 100 ms more)
@@ -11155,7 +11374,7 @@ class Screen(pygame.Surface):
                         size = max(8, min(text_zone.h, 28))
                         x, y = text_zone.x, text_zone.centery - size // 2
                         ink = colors['menu-text-black']
-                        pygame.draw.arc(self.screen, ink, pygame.Rect(x+size//4,y,size//2,size*2//3), 0, 3.14159, max(1,size//9))
+                        cshapes.arc(self.screen, ink, pygame.Rect(x+size//4,y,size//2,size*2//3), 0, 3.14159, max(1,size//9))
                         pygame.draw.rect(self.screen, ink, pygame.Rect(x+size//8,y+size//2,size*3//4,size//2), border_radius=2)
                         text_zone.x += size+5
                         text_zone.w -= size+5
@@ -13903,7 +14122,7 @@ class Screen(pygame.Surface):
         '''
         side = max(12, int(rect[3] / 4))
         badge = pygame.Rect(rect[0] + rect[2] - side - 4, rect[1] + 4, side, side)
-        pygame.draw.circle(self.screen, self.colorset.get('menu-favorite') or (255, 215, 0), badge.center, side // 2)
+        cshapes.circle(self.screen, self.colorset.get('menu-favorite') or (255, 215, 0), badge.center, side // 2)
         font = self.font(self.defaultfontpath, int(side * 0.8))
         text = font.render(str(number), True, (0, 0, 0))
         self.screen.blit(text, text.get_rect(center=badge.center))
@@ -15578,6 +15797,20 @@ class Screen(pygame.Surface):
         if veil:
             self.blit_rect(0, 0, self.res_x, self.res_y, veil)
 
+    @staticmethod
+    def resized(image, size):
+        '''
+        An image made to this size, smooth (smoothscale : the edges and thin lines of a logo reduced are not
+        broken up as with scale). Made once, the result is kept (display_image). Plain scale where the size is
+        the same (nothing to smooth) or where smoothscale cannot (a surface of 8 or 16 bits).
+        '''
+        if cshapes.active() and tuple(size) != image.get_size():
+            try:
+                return pygame.transform.smoothscale(image, size)
+            except (ValueError, pygame.error):
+                pass
+        return pygame.transform.scale(image, size)
+
     def scale_image(self, image, scale=True, width=0, height=0):
         '''
         Method to scale an image to fit on given size
@@ -15590,7 +15823,7 @@ class Screen(pygame.Surface):
                 # A landscape image on a portrait screen (or the opposite) : enlarged to cover it,
                 # its middle kept, never stretched
                 ratio = max(width / image_size[0], height / image_size[1])
-                big = pygame.transform.scale(image, (max(width, int(image_size[0] * ratio + 0.5)), max(height, int(image_size[1] * ratio + 0.5))))
+                big = self.resized(image, (max(width, int(image_size[0] * ratio + 0.5)), max(height, int(image_size[1] * ratio + 0.5))))
                 crop = pygame.Rect(0, 0, width, height)
                 crop.center = big.get_rect().center
                 return (big.subsurface(crop).copy(), (width, height))
@@ -15612,7 +15845,7 @@ class Screen(pygame.Surface):
             image_height = height
 
         # Scale to correct size
-        return (pygame.transform.scale(image, (image_width, image_height)), (image_width, image_height))
+        return (self.resized(image, (image_width, image_height)), (image_width, image_height))
 
     def opaque_to_screen_format(self, image):
         '''
@@ -15977,10 +16210,10 @@ class Screen(pygame.Surface):
             color = self.colorset[color]
         BB = int(self.res['y'] / 130)
         if nb_leds == 1:
-            pygame.draw.line(self.screen, color, [pos_x, pos_y + self.margin], [end_x, end_y], BB)
+            cshapes.line(self.screen, color, [pos_x, pos_y + self.margin], [end_x, end_y], BB)
         elif nb_leds == 2:
-            pygame.draw.line(self.screen, color, [pos_x, pos_y + self.margin], [end_x, end_y], BB)
-            pygame.draw.line(self.screen, color, [pos_x, end_y], [end_x, pos_y + self.margin], BB)
+            cshapes.line(self.screen, color, [pos_x, pos_y + self.margin], [end_x, end_y], BB)
+            cshapes.line(self.screen, color, [pos_x, end_y], [end_x, pos_y + self.margin], BB)
         elif nb_leds == 3:
             self.blit_rect(self.margin + self.pn_size + self.box_width * column, pos_y, self.box_width - self.margin,
                           self.line_height - self.margin, color)
@@ -16634,8 +16867,8 @@ class Screen(pygame.Surface):
         colors = self.colorset
         rect = self.chtimiss_place(seconds)
         self.chtimiss_under = (rect, self.screen.subsurface(rect).copy())
-        pygame.draw.rect(self.screen, colors['menu-item-black'], rect, border_radius=rect.height // 2)
-        pygame.draw.circle(self.screen, self.CHTIMISS_LIGHTS[kind], (rect.x + rect.height // 2, rect.centery),
+        cshapes.rect(self.screen, colors['menu-item-black'], rect, border_radius=rect.height // 2)
+        cshapes.circle(self.screen, self.CHTIMISS_LIGHTS[kind], (rect.x + rect.height // 2, rect.centery),
                            max(4, int(rect.height * 0.32)))
         if seconds is not None:
             self.blit_text(f'{seconds} s', rect.x + rect.height, rect.y, rect.width - int(rect.height * 1.25), rect.height,
@@ -17131,7 +17364,7 @@ class Screen(pygame.Surface):
         points = [(center_x + radius_out * math.cos(a), center_y - radius_out * math.sin(a)) for a in angles]
         radius_in = radius_out - width
         points += [(center_x + radius_in * math.cos(a), center_y - radius_in * math.sin(a)) for a in reversed(angles)]
-        pygame.draw.polygon(self.screen, color, points)
+        cshapes.polygon(self.screen, color, points)
 
     def draw_triple(self, angle_index, color=None, center=True):
         '''
@@ -17158,7 +17391,7 @@ class Screen(pygame.Surface):
         arc_rect = (self.res['x'] / div - radius_missed_out, self.res['y'] / 2 - radius_missed_out,
                 radius_missed_out * 2, radius_missed_out * 2)
 
-        pygame.draw.arc(self.screen, color, arc_rect, math.radians(0), math.radians(361), width_missed)
+        cshapes.arc(self.screen, color, arc_rect, math.radians(0), math.radians(361), width_missed)
 
     def draw_double(self, angle_index, color=None, center=True):
         '''
@@ -17217,10 +17450,10 @@ class Screen(pygame.Surface):
             center_x = int(self.res['x'] / 4)
 
         if simple:
-            pygame.draw.circle(self.screen, color, (center_x, int(self.res['y'] / 2)), \
+            cshapes.circle(self.screen, color, (center_x, int(self.res['y'] / 2)), \
                     radius_center_out, width_simple)
         if double:
-            pygame.draw.circle(self.screen, color, (center_x, int(self.res['y'] / 2)), radius_center_in)
+            cshapes.circle(self.screen, color, (center_x, int(self.res['y'] / 2)), radius_center_in)
 
     def draw_background(self, center=True):
         '''
@@ -17233,7 +17466,7 @@ class Screen(pygame.Surface):
             center_x = int(self.res['x'] / 2)
         else:
             center_x = int(self.res['x'] / 4)
-        pygame.draw.circle(self.screen, self.colorset['color-black'], \
+        cshapes.circle(self.screen, self.colorset['color-black'], \
                 (center_x, int(self.res['y'] / 2)), radius_center, width)
 
     def heat_map(self, name, stats, color=None):
