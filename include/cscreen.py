@@ -9189,7 +9189,7 @@ class Screen(pygame.Surface):
                 option_values = cdirectplay.choices(self.lang.translate, self.favorites())
                 customization[option] = customization[option] or ''
             elif option == 'modern_voice':
-                # No, the voice of a woman or of a man (include/cspeech.py)
+                # Classic (espeak), the voice of a man or of a woman (include/cspeech.py)
                 option_type = 'dropdown'
                 option_values = [(value, f'modern-voice-{value}') for value in cspeech.CHOICES]
                 customization[option] = cspeech.choice(customization[option])
@@ -17083,7 +17083,7 @@ class Screen(pygame.Surface):
 
     def modern_voice(self):
         '''
-        The voice of the setting « Voix moderne » (include/cspeech.py) for the language of the game,
+        The voice of the setting « Type de voix » (include/cspeech.py) for the language of the game,
         None without it
         '''
         chosen = cspeech.choice(self.config.get_value('SectionGlobals', 'modern_voice', False))

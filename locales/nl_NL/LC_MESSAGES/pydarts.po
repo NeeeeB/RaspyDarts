@@ -13029,10 +13029,10 @@ msgid "sounds_victory_music"
 msgstr "Geluid: overwinningsmuziek"
 
 msgid "modern_voice"
-msgstr "Moderne stem"
+msgstr "Type stem"
 
 msgid "modern-voice-no"
-msgstr "Nee"
+msgstr "Klassiek"
 
 msgid "modern-voice-female"
 msgstr "Vrouw"
@@ -13044,7 +13044,7 @@ msgid "voice-pack-search"
 msgstr "Stem zoeken..."
 
 msgid "voice-pack-question"
-msgstr "Moderne stem downloaden ({size} MB)?"
+msgstr "Deze stem downloaden ({size} MB)?"
 
 msgid "voice-pack-download"
 msgstr "Stem downloaden: {percent}%"
@@ -13053,10 +13053,10 @@ msgid "voice-pack-engine"
 msgstr "Installeren...\nDit kan enkele minuten duren"
 
 msgid "voice-pack-ok"
-msgstr "Moderne stem geïnstalleerd"
+msgstr "Stem geïnstalleerd"
 
 msgid "voice-pack-none"
-msgstr "Nog geen moderne stem voor deze taal"
+msgstr "Nog geen stem van dit type voor deze taal"
 
 msgid "voice-pack-space"
 msgstr "Te weinig ruimte: {size} MB nodig"

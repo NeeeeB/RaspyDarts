@@ -23,8 +23,8 @@ import unicodedata
 
 from include import cplatform
 
-# The choices of the setting « Voix moderne » (modern_voice)
-CHOICES = ('no', 'female', 'male')
+# The choices of the setting « Type de voix » (modern_voice)
+CHOICES = ('no', 'male', 'female')
 
 # The model of each voice with a pack
 MODELS = {'fr': 'fr_FR-siwis-medium.onnx', 'en': 'en_GB-jenny_dioco-medium.onnx', 'de': 'de_DE-kerstin-medium.onnx',

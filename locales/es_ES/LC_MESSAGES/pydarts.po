@@ -13025,10 +13025,10 @@ msgid "sounds_victory_music"
 msgstr "Sonido: música de victoria"
 
 msgid "modern_voice"
-msgstr "Voz moderna"
+msgstr "Tipo de voz"
 
 msgid "modern-voice-no"
-msgstr "No"
+msgstr "Clásica"
 
 msgid "modern-voice-female"
 msgstr "Mujer"
@@ -13040,7 +13040,7 @@ msgid "voice-pack-search"
 msgstr "Buscando la voz..."
 
 msgid "voice-pack-question"
-msgstr "¿Descargar la voz moderna ({size} MB)?"
+msgstr "¿Descargar esta voz ({size} MB)?"
 
 msgid "voice-pack-download"
 msgstr "Descargando la voz: {percent} %"
@@ -13049,10 +13049,10 @@ msgid "voice-pack-engine"
 msgstr "Instalando...\nLa operación puede tardar varios minutos"
 
 msgid "voice-pack-ok"
-msgstr "Voz moderna instalada"
+msgstr "Voz instalada"
 
 msgid "voice-pack-none"
-msgstr "Aún no hay voz moderna para este idioma"
+msgstr "Aún no hay voz de este tipo para este idioma"
 
 msgid "voice-pack-space"
 msgstr "Espacio insuficiente: se necesitan {size} MB"

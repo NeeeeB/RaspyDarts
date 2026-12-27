@@ -12592,10 +12592,10 @@ msgid "sounds_victory_music"
 msgstr "Son : musique de victoire"
 
 msgid "modern_voice"
-msgstr "Voix moderne"
+msgstr "Type de voix"
 
 msgid "modern-voice-no"
-msgstr "Non"
+msgstr "Classique"
 
 msgid "modern-voice-female"
 msgstr "Femme"
@@ -12607,7 +12607,7 @@ msgid "voice-pack-search"
 msgstr "Recherche de la voix..."
 
 msgid "voice-pack-question"
-msgstr "Télécharger la voix moderne ({size} Mo) ?"
+msgstr "Télécharger cette voix ({size} Mo) ?"
 
 msgid "voice-pack-download"
 msgstr "Téléchargement de la voix : {percent} %"
@@ -12616,10 +12616,10 @@ msgid "voice-pack-engine"
 msgstr "Installation...\nL'opération peut prendre plusieurs minutes"
 
 msgid "voice-pack-ok"
-msgstr "Voix moderne installée"
+msgstr "Voix installée"
 
 msgid "voice-pack-none"
-msgstr "Pas encore de voix moderne pour cette langue"
+msgstr "Pas encore de voix de ce type pour cette langue"
 
 msgid "voice-pack-space"
 msgstr "Place insuffisante : il faut {size} Mo"
