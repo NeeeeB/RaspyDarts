@@ -52,6 +52,7 @@ from include import cfonts
 from include import cmessageanim
 from include import cmenustyle
 from include import cfavorites
+from include import cplayersdata
 from include import cbganim
 from include import cimposed
 from include import cactivity
@@ -17093,15 +17094,17 @@ class Screen(pygame.Surface):
 
     def prepare_voices(self, names=()):
         '''
-        The sentences of these players, and those of the list added or corrected by an update,
-        computed in the background (nothing without the modern voice)
+        The sentences of the list added or corrected by an update, then those of every player of
+        the borne and of these ones, computed in the background (nothing without the modern voice)
         '''
         voice = self.modern_voice()
         if not voice:
             return
         generator = cspeech.generator(self.config.root_dir, self.logs)
         generator.ask_files(voice, cspeech.missing(self.config.root_dir, voice), again=True)
-        generator.ask(voice, [text for name in names for text in cspeech.texts_of(name, self.lang.translate)])
+        # A player at a time (those already there cost nothing) : many players are not one long job
+        for name in [*names, *cplayersdata.read(self.config)[0]]:
+            generator.ask(voice, cspeech.texts_of(name, self.lang.translate))
 
     def sound_file(self, filename):
         '''
