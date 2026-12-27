@@ -2436,21 +2436,42 @@ class Screen(pygame.Surface):
                     return answer
                 state['webcam'] = {}
                 return 'next'
-            camera_id = next(iter(cameras))
-            sizes = [size for size, _label in cameras[camera_id]]
-            # A picture of it, as big as the screen shows it (the smallest size given above 640 wide)
-            # (same shape as the size used : 640x360 for 1280x960 did not show what it will take)
-            width, height = (int(part) for part in sizes[0].split('x'))
-            alike = [size for size in sizes
-                     if abs(int(size.split('x')[0]) * height - int(size.split('x')[1]) * width) <= width]
-            shown = next((size for size in reversed(alike) if int(size.split('x')[0]) >= 640), sizes[0])
-            target = os.path.join('/tmp', 'raspydarts_wizard_webcam.jpg')
-            picture = None
-            if ccamera.snapshot(camera_id, shown, target, self.logs):
+            def picture_of(cam_id):
+                # A picture of it now, as big as the screen shows it (ccamera.preview_size)
+                path = ccamera.preview(cam_id, [size for size, _label in cameras[cam_id]], self.logs)
+                if path is None:
+                    return None
                 try:
-                    picture = pygame.image.load(target).convert()
+                    return pygame.image.load(path).convert()
                 except (pygame.error, OSError):
-                    picture = None
+                    return None
+
+            def fitted(image):
+                def draw(surface, area):
+                    ratio = min(area.width / image.get_width(), area.height / image.get_height())
+                    size = (max(1, int(image.get_width() * ratio)), max(1, int(image.get_height() * ratio)))
+                    scaled = pygame.transform.smoothscale(image, size)
+                    surface.blit(scaled, scaled.get_rect(center=area.center))
+                return draw
+
+            camera_id = next(iter(cameras))
+            picture = None
+            if len(cameras) > 1:
+                # Several webcams : the one which films the target chosen by what each shows
+                pictures = {cam_id: picture_of(cam_id) for cam_id in cameras}
+                choices = [(cam_id, f"{ccamera.NAMES.get(cam_id, cam_id)} (video{cam_id})",
+                            fitted(pictures[cam_id]) if pictures[cam_id] is not None else None)
+                           for cam_id in cameras]
+                chosen = cwizard.ask(self, 'wizard-webcam-title', 'wizard-webcam-which', choices, translated=False)
+                if chosen == cwizard.BACK:
+                    return chosen
+                camera_id = chosen
+                picture = pictures.get(camera_id)
+                self.logs.info(f"Wizard : {len(cameras)} webcams, /dev/video{camera_id} chosen "
+                               f"({ccamera.NAMES.get(camera_id, '?')})")
+            else:
+                picture = picture_of(camera_id)
+            sizes = [size for size, _label in cameras[camera_id]]
 
             def drawing(turned):
                 if picture is None:
@@ -2470,6 +2491,9 @@ class Screen(pygame.Surface):
                                   ('turned', 'wizard-webcam-turned', drawing(True)),
                                   ('none', 'wizard-webcam-no-memories', None)])
             if answer == cwizard.BACK:
+                if len(cameras) > 1:
+                    # (back to the choice of the webcam)
+                    continue
                 return answer
             width, height = sizes[0].split('x')
             state['webcam'] = {'camera_id': camera_id, 'resolutions_available': ','.join(sizes),
@@ -2840,7 +2864,9 @@ class Screen(pygame.Surface):
             free, group = (places.group(1), places.group(2)) if places else (answer.get('FREE', 0), answer.get('GROUP', 0))
             return translate('online-room-places-left').replace('{free}', str(free)).replace('{group}', str(group))
         key = {'ROOMUNAVAILABLE': 'online-room-unavailable', 'ROOMLAUNCHED': 'online-room-launched',
-               'NAMEUSED': 'online-room-name-used', 'NOANSWER': 'online-room-no-answer'}.get(code) or self.ROOM_REFUSALS.get(message)
+               'NAMEUSED': 'online-room-name-used', 'NOANSWER': 'online-room-no-answer',
+               'ROBOTNAME': 'online-room-robot-name', 'NOROBOTS': 'online-room-no-robots',
+               'KICKED': 'online-room-kicked'}.get(code) or self.ROOM_REFUSALS.get(message)
         return translate(key) if key else message
 
 
@@ -2864,6 +2890,10 @@ class Screen(pygame.Surface):
                 return -1 if NetStatus == 'YOUARESLAVE' else []
             if wait.state in ('launch', 'abort'):
                 return wait.players
+            if wait.state == 'refused':
+                # (sent away by the creator of the room while waiting in the background)
+                self.message([self.room_refusal(wait.reply)], wait=2500)
+                return -2
         from include import cnetwait    # pylint: disable=import-outside-toplevel
         self.display_background()    # display basic screen
         # Init empty values
@@ -2877,6 +2907,9 @@ class Screen(pygame.Surface):
         background_index = 2
         # The button Quitter of the player who created the room
         leave_index = 5
+        # The players of the other bornes, chosen by the one who created the room to send them away : 20, 21...
+        KICK_FIRST = 20
+        kickable = []
         # The webcam and the microphone given to the others of this game, or not (include/cmedias.py)
         medias = {}
         if self.online_known_session() is not None:
@@ -2905,6 +2938,7 @@ class Screen(pygame.Surface):
                 places = [(1, click_zones.get('escape')), (2, click_zones.get('shake')), (3, click_zones.get('continue')),
                           (leave_index, click_zones.get('leave')), (background_index, click_zones.get('background'))]
                 places += [(index, click_zones.get(name)) for name, index in medias.items()]
+                places += [(KICK_FIRST + index, click_zones.get(f'kick:{name}')) for index, name in kickable]
                 selected = self.spatial_step([place for place in places if place[1] is not None], selected, key_pressed)
             else:
                 selected = self.navigate(selected, key_pressed, 0, nb_boutons, nb_boutons)
@@ -2934,6 +2968,14 @@ class Screen(pygame.Surface):
             elif key_pressed == 'leave' or (key_pressed in ENTER_KEYS and selected == leave_index):
                 self.room_left = True
                 return []
+
+            elif (isinstance(key_pressed, str) and key_pressed.startswith('kick:')) or (key_pressed in ENTER_KEYS and selected >= KICK_FIRST):
+                # A player of another borne sent away, with the others of his borne, once asked
+                name = key_pressed[5:] if isinstance(key_pressed, str) and key_pressed.startswith('kick:') else \
+                    next((name for index, name in kickable if KICK_FIRST + index == selected), None)
+                if name is not None and self.wait_validation(self.lang.translate('online-room-kick-question').replace('{name}', name)):
+                    NetClient.send({'REQUEST': 'KICK', 'GAMENAME': NetClient.gamename, 'PLAYER': name})
+                selected = 1
 
             elif (key_pressed in ENTER_KEYS and selected == 1) or key_pressed in ESCAPE_KEYS:
                 if NetStatus == 'YOUARESLAVE':
@@ -2967,13 +3009,27 @@ class Screen(pygame.Surface):
             self.menu_header(txt, txt2)
 
             nb_players = 0
+            kickable = []
+            for name in [zone for zone in click_zones if zone.startswith('kick:')]:
+                click_zones.pop(name)
             for player in players:
                 nb_players += 1
                 # What the server knows of its account (a former server says nothing)
                 known = (Rdy.get('ACCOUNTS') or {}).get(player)
                 note = {'unknown': 'online-player-unverified', 'guest': 'online-player-guest'}.get(known)
+                if known == 'robot' and '(robot)' not in player.casefold():
+                    # (a robot is always said to be one, even without « (robot) » in its name)
+                    note = 'online-player-robot'
                 label = f'{player} ({self.lang.translate(note)})' if note else player
-                self.menu_item((nb_players, len(players), 0), ('', label, BTN_CHOICE, None), collapsed=True)
+                if NetStatus == 'YOUAREMASTER' and player not in local_players:
+                    index = nb_players - 1
+                    kickable.append((index, player))
+                    item = (nb_players, len(players), nb_players if selected == KICK_FIRST + index else 0)
+                    click_zones[f'kick:{player}'] = self.menu_item(item, ('', label, BTN_CHOICE, None), collapsed=True)
+                else:
+                    self.menu_item((nb_players, len(players), 0), ('', label, BTN_CHOICE, None), collapsed=True)
+            if selected >= KICK_FIRST and all(KICK_FIRST + index != selected for index, _ in kickable):
+                selected = 1
 
             if NetStatus == 'YOUAREMASTER' and nb_players > nb_local_players:
                 if key_pressed is False and old_nb_players != nb_players:
@@ -7193,10 +7249,53 @@ class Screen(pygame.Surface):
                     elif not camera:
                         self.update_screen(self.message(['Camera non trouvée!'], wait=3000, color=self.colorset['menu-ko'], size='big', refresh=True))
                     else:
-                        self.update_screen(self.message(['Camera trouvée!'], wait=3000, color=self.colorset['menu-ok'], size='big', refresh=True))
-                        # Attention : on utilise toujours que la premiere donc '0', mais en cas de branchement/débranchement
-                        #             il se peut que l'indice de la premiere change (passe de 0 a 1) et au redemarrage du Rpi on sera de nouveau a 0
-                        config_camera['camera_id'] = list(camera.keys())[0]
+                        if len(camera) == 1:
+                            self.update_screen(self.message(['Camera trouvée!'], wait=3000, color=self.colorset['menu-ok'], size='big', refresh=True))
+                            chosen = list(camera.keys())[0]
+                        else:
+                            # Several webcams : the right one chosen in a list (keys, mouse, wheel, touch), what the
+                            # one selected shows beside it (a picture of each taken first : stopped, they are free) ;
+                            # the one used now first ; left with Échap : the one used now kept
+                            names = ccamera.NAMES
+                            choices = [(cam_id, f"{names.get(cam_id, cam_id)} (video{cam_id})") for cam_id in camera]
+                            current = str(config_camera.get('camera_id', ''))
+                            self.update_screen(self.message([self.lang.translate('wizard-webcam-looking')], wait=0, size='big', refresh=True))
+                            pictures = {}
+                            for cam_id in camera:
+                                path = ccamera.preview(cam_id, [size for size, _label in camera[cam_id]], self.logs)
+                                try:
+                                    pictures[cam_id] = pygame.image.load(path).convert() if path else None
+                                except (pygame.error, OSError):
+                                    pictures[cam_id] = None
+                            self.display_background()
+                            area = pygame.Rect(int(8.5 * self.res_x_16), int(3 * self.res_y_16),
+                                               int(6.5 * self.res_x_16), int(9 * self.res_y_16))
+
+                            def show_webcam(cam_id):
+                                image = pictures.get(cam_id)
+                                self.new_blit_rect2(area, self.colorset['menu-text-black'], alpha=255, corners='All',
+                                                    border_radius=self.get_radius(int(self.res_y_16 / 2)))
+                                inner = area.inflate(-12, -12)
+                                if image is not None:
+                                    ratio = min(inner.width / image.get_width(), inner.height / image.get_height())
+                                    size = (max(1, int(image.get_width() * ratio)), max(1, int(image.get_height() * ratio)))
+                                    scaled = pygame.transform.smoothscale(image, size)
+                                    self.screen.blit(scaled, scaled.get_rect(center=inner.center))
+                                else:
+                                    self.blit_text2('?', inner, self.colorset['menu-text'])
+                                return area
+
+                            chosen = self.dropdown(int(1 * self.res_x_16), 3 * self.res_y_16, choices,
+                                                   navigate=current if current in camera else choices[0][0],
+                                                   width=7 * self.res_x_16, preview=show_webcam)
+                            if chosen == 'escape' or chosen not in camera:
+                                chosen = None
+                                self.camera.camera_start()
+                        if chosen is not None:
+                            self.logs.info(f"Camera : /dev/video{chosen} chosen ({ccamera.NAMES.get(chosen, '?')}, "
+                                           f"{len(camera)} found)")
+                    if camera and chosen is not None:
+                        config_camera['camera_id'] = chosen
                         #
                         menu_configuration[selected - 1][1] = config_camera['camera_id']
                         for conf in menu_configuration:
@@ -8773,7 +8872,7 @@ class Screen(pygame.Surface):
     # Raspberry, of the game, the output)
     SOUND_FINE = ('intro_volume', 'sounds_start', 'sounds_start_video', 'sounds_videos', 'sounds_next',
                   'sounds_player', 'sounds_player_name', 'sounds_hit', 'sounds_miss', 'sounds_event', 'sounds_trophy',
-                  'sounds_speech', 'sounds_victory', 'sounds_victory_music', 'sounds_menu')
+                  'sounds_speech', 'sounds_victory', 'sounds_victory_music', 'sounds_menu', 'sounds_voices')
     # Lines of the screen which are not settings of the game (not saved in its file)
     NOT_SAVED = ('screen_mode', 'system_volume', 'sounds_fine') + SYSTEM_ACTIONS
 
@@ -8990,7 +9089,8 @@ class Screen(pygame.Surface):
                     'netgamecreator',
                     # Replaced by the volumes of the families of sounds (sounds_next, sounds_player_name)
                     'play_firstname', 'nextplayer_music', 'sound_multiplier',
-                    'online_webcam', 'online_emotes', 'emote_pictures', 'online_share_webcam', 'online_share_mic', 'online_voices'):
+                    'online_webcam', 'online_emotes', 'emote_pictures', 'online_share_webcam', 'online_share_mic', 'online_voices',
+                    'online_robots'):
                 avoid.append([option, customization[option], '', 0, []])
                 continue
             if option == 'modern_voice' and not (cspeech.supported() and (self.lang.lang in cspeech.MODELS or self.modern_voice())):
@@ -10441,6 +10541,8 @@ class Screen(pygame.Surface):
             text = translate('activity-netwait-launch')
         elif wait.state == 'lost':
             text = translate('activity-netwait-lost')
+        elif wait.state == 'refused':
+            text = translate('online-room-kicked')
         elif wait.status == 'YOUAREMASTER':
             text = translate('activity-netwait-master').replace('{players}', str(len(wait.players)))
         else:
@@ -15487,8 +15589,11 @@ class Screen(pygame.Surface):
         is kept in end_choice (some games give it back in a list)
         '''
         from include import cendscreen, creplay    # pylint: disable=import-outside-toplevel
+        begun = time.monotonic()
         end = cendscreen.EndScreen.make(self, context['game'], context['players'], context.get('winner'),
                                         context.get('sets'), stat_button, context.get('qr'))
+        # (a small machine slow here : its memory said with the time it took)
+        self.logs.debug(f"End screen : made in {time.monotonic() - begun:.1f} s ({cendscreen.memory_state()})")
         # The music of the winner and « Et le gagnant est... » from the first picture of the show ;
         # the name of the winner said when his card turns and shows it
         said = [self.take_end_winner()]

@@ -46,7 +46,11 @@ class Game(cgame.Game):
         super().__init__(display, game, nb_players, options, config, logs, rpi, dmd, video_player)
         self.nb_darts = NB_DARTS # Total darts the player has to play
         self.logo = LOGO
-        self.headers = HEADERS
+        # (a copy : the option crazy changes them ; the module's list, shared, gave the next game of this
+        # borne its numbers, and the bornes of an online game played different columns)
+        self.headers = list(HEADERS)
+        # Its 7 columns whatever the settings say (nbcol : two bornes set otherwise played another game)
+        self.nbcol = len(HEADERS) - 1
         # GameRecords is the dictionnary of stats (see above)
         self.game_records = GAME_RECORDS
 
@@ -228,9 +232,10 @@ class Game(cgame.Game):
             if self.switch_turns:
                 blink_text = 'Lets switch it up!'
                 self.infos += 'Switching players\n'
-                if actual_player in (0, 2):
+                if actual_player in (0, 2) and handler['return_code'] == 0:
                     self.infos += 'Player 1 is current player\n'
-                    return_code = 1
+                    # (his turn ends with the switch : it was written in a variable never given back)
+                    handler['return_code'] = 1
                 self.clear_marks(players)
 
         # If there is blink text to display
@@ -392,6 +397,11 @@ class Game(cgame.Game):
 
         # If first round - set display as leds
         if player_launch == 1 and actual_round == 1 and actual_player == 0:
+            # (a new set : the first side scores again, nobody has won it)
+            self.switched = SWITCHED
+            self.switch_turns = SWITCH_TURNS
+            self.winner = None
+            self.modern_points = {}
             for player in players:
                 for index in range(0, self.nbcol + 1):
                     player.columns[index] = [0, 'leds', 'game-grey2']

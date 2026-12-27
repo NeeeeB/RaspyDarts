@@ -125,14 +125,16 @@ class Game(cgame.Game):
                 handler['sound'] = 'zapdamn'  # If its a valid hit, play sound
                 handler['message'] = 'Gosh ! You picked up a free Zlip !'
             # The player zapped at least once or none of the advanced nor master is true - Victoire
-            elif players[actual_player].get_zap() > 0 or (self.master and not self.advanced):
+            # (neither advanced nor master, « Classique » : won without a zlip ; the condition was
+            # (master and not advanced), master taken above : a zlip always wanted)
+            elif players[actual_player].get_zap() > 0 or not (self.master or self.advanced):
                 self.infos += "/!\\Player {} wins !\n".format(players[actual_player].ident)
                 self.winner = players[actual_player].ident
                 # (the points of this dart too, as the others : before the statistics of the game)
                 players[actual_player].points += score
                 
                 ### TROPHEES DE VICTOIRE ---
-                winning_player = players[self.winner]
+                winning_player = self.player_of(players, self.winner)
                 
 
                 # enregistres les donnees du jeu highscorepour stats
@@ -227,6 +229,13 @@ class Game(cgame.Game):
             if actual_round == 1 and actual_player == 0:
                 for player in players:
                     player.reset_rounds(self.max_round)
+                    # Each set from nothing : a zlip of a set before let him win this one without zlipping
+                    # (the totals of the match kept for the records)
+                    player.zlips_before = getattr(player, 'zlips_before', 0) + player.havezapped
+                    player.zlipped_before = getattr(player, 'zlipped_before', 0) + player.nbzapped
+                    player.havezapped = 0
+                    player.nbzapped = 0
+                    player.columns[6] = ('', 'str')
 
         # Clean table for current player (only next launch)
         for i in range(player_launch, 4):
@@ -468,6 +477,12 @@ class Game(cgame.Game):
     # They represent mathematical formulas used to calculate stats. Refreshed after every launch
     def refresh_stats(self, players, actual_round):
         for player in players:
-            player.stats['Zlips'] = player.havezapped
-            player.stats['Zlipped'] = player.nbzapped
+            player.stats['Zlips'] = getattr(player, 'zlips_before', 0) + player.havezapped
+            player.stats['Zlipped'] = getattr(player, 'zlipped_before', 0) + player.nbzapped
             player.stats['Points Per Round'] = player.show_ppr()
+
+    def next_set_order(self, players):
+        """
+        The next set : the loser of this one starts (the worst score first)
+        """
+        self.loser_first(players)

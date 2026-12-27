@@ -13516,3 +13516,36 @@ msgstr "Dit account is geblokkeerd op de server van de online spellen"
 
 msgid "online-set-no-account"
 msgstr "Geen"
+
+msgid "theme-new-installed"
+msgstr "Nieuw thema {theme} geïnstalleerd"
+
+msgid "theme-new-where"
+msgstr "Om het te gebruiken: Parameters > Schermen bewerken > Thema"
+
+msgid "online-set-robots"
+msgstr "Robots toelaten"
+
+msgid "online-set-robots-help"
+msgstr "In de ruimtes die deze kast aanmaakt, kunnen online robots komen spelen als er spelers ontbreken. Hun naam draagt « (robot) ». Spellen tegen een robot tellen niet mee in de ranglijst van RaspyHub."
+
+msgid "online-player-robot"
+msgstr "robot"
+
+msgid "online-room-robot-name"
+msgstr "« (robot) » is voorbehouden aan de online robots: verander de naam van de speler."
+
+msgid "online-room-no-robots"
+msgstr "Geen robots in deze ruimte."
+
+msgid "online-room-kick-question"
+msgstr "{name} en zijn kast uit de ruimte halen?"
+
+msgid "online-room-kicked"
+msgstr "De maker van de ruimte heeft u eruit gehaald."
+
+msgid "wizard-webcam-which"
+msgstr "Er zijn meerdere webcams aangesloten. Welke filmt het bord?"
+
+msgid "sounds_voices"
+msgstr "Stem: online spelers"
